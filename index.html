@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Minrfat — Майнкрафт в браузере</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: monospace; }
+  #game { width: 100%; height: 100%; display: block; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference; z-index: 3; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; }
+  #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
+  #crosshair::after { top: 9px; left: 0; width: 20px; height: 2px; }
+  #mineprog { position: fixed; left: 50%; top: calc(50% + 24px); width: 60px; height: 6px; transform: translateX(-50%); background: rgba(0,0,0,0.5); border-radius: 3px; display: none; z-index: 3; }
+  #mineprog > div { height: 100%; width: 0%; background: #fff; border-radius: 3px; }
+  #hotbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; background: rgba(0,0,0,0.35); border-radius: 8px; pointer-events: none; z-index: 3; }
+  .slot { width: 54px; height: 54px; border: 2px solid rgba(255,255,255,0.4); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 9px; text-shadow: 1px 1px 2px #000; position: relative; }
+  .slot.sel { border-color: #fff; background: rgba(255,255,255,0.15); }
+  .slot .num { position: absolute; top: 2px; left: 4px; opacity: 0.7; }
+  .slot .cnt { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: bold; }
+  .slot .swatch { width: 22px; height: 22px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.4); margin-bottom: 2px; }
+  #hpwrap { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); width: 300px; height: 14px; background: rgba(0,0,0,0.45); border-radius: 7px; overflow: hidden; z-index: 3; }
+  #hpbar { height: 100%; width: 100%; background: linear-gradient(#e53935, #b71c1c); transition: width 0.2s; }
+  #hptext { position: fixed; left: 50%; bottom: 94px; transform: translateX(-50%); color: #fff; font-size: 11px; text-shadow: 1px 1px 2px #000; z-index: 3; }
+  #info { position: fixed; left: 10px; top: 10px; color: #fff; font-size: 12px; text-shadow: 1px 1px 2px #000; z-index: 3; white-space: pre; }
+  #tint { position: fixed; inset: 0; background: rgba(20,60,160,0.35); display: none; pointer-events: none; z-index: 2; }
+  #flash { position: fixed; inset: 0; background: rgba(255,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.4s; z-index: 2; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; color: #fff; z-index: 10; }
+  .panel { text-align: center; max-width: 620px; padding: 24px; }
+  .panel h1 { letter-spacing: 3px; margin: 0 0 8px; }
+  .panel table { margin: 10px auto; border-spacing: 14px 3px; font-size: 13px; color: #ddd; }
+  .panel td:first-child { text-align: right; font-weight: bold; color: #fff; }
+  .btn { font-size: 15px; padding: 9px 26px; cursor: pointer; margin: 4px; background: #4a8f3c; color: #fff; border: none; border-radius: 6px; font-family: monospace; }
+  .btn:hover { background: #5aa84a; }
+  .btn.gray { background: #555; } .btn.gray:hover { background: #666; }
+  #death .panel h1 { color: #e53935; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tint"></div>
+<div id="flash"></div>
+<div id="crosshair"></div>
+<div id="mineprog"><div></div></div>
+<div id="hpwrap"><div id="hpbar"></div></div>
+<div id="hptext"></div>
+<div id="hotbar"></div>
+<div id="info"></div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>MINRFAT</h1>
+    <p style="color:#bbb;margin:4px 0 10px">Майнкрафт в браузере</p>
+    <table>
+      <tr><td>WASD</td><td>движение</td></tr>
+      <tr><td>Пробел</td><td>прыжок / плыть вверх</td></tr>
+      <tr><td>Shift</td><td>ускорение / плыть вниз</td></tr>
+      <tr><td>F</td><td>полёт (в творческом режиме)</td></tr>
+      <tr><td>ЛКМ</td><td>ломать блок / бить зомби</td></tr>
+      <tr><td>ПКМ</td><td>поставить блок</td></tr>
+      <tr><td>1–8 / колесо</td><td>выбор блока</td></tr>
+      <tr><td>G</td><td>творческий / выживание</td></tr>
+      <tr><td>Esc</td><td>меню</td></tr>
+    </table>
+    <button id="playBtn" class="btn">Играть</button><br>
+    <button id="saveBtn" class="btn gray">Сохранить мир</button>
+    <button id="modeBtn" class="btn gray">Режим: творческий</button>
+    <button id="newBtn" class="btn gray">Новый мир</button>
+  </div>
+</div>
+
+<div id="death" class="overlay hidden">
+  <div class="panel">
+    <h1>ВЫ УМЕРЛИ</h1>
+    <button id="respawnBtn" class="btn">Возродиться</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+"use strict";
+
+const CHUNK = 16, WORLD_H = 64, SEA = 12;
+const RENDER_DIST = 4;
+const GRAVITY = 28, JUMP = 9, SPEED = 5.5, SPRINT = 8.5, FLY_SPEED = 13;
+const DAY_LENGTH = 600;
+const SAVE_KEY = "minrfat_world_v1";
+
+const BLOCK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5, SAND:6, PLANK:7, BEDROCK:8, COAL:9, IRON:10, WATER:11, CACTUS:12 };
+const BLOCK_TILES = { 1:[0,2,1], 2:[2,2,2], 3:[3,3,3], 4:[12,12,4], 5:[5,5,5], 6:[6,6,6], 7:[7,7,7], 8:[8,8,8], 9:[9,9,9], 10:[10,10,10], 11:[11,11,11], 12:[13,13,13] };
+const BLOCK_COLORS = { 1:'#5a9c3a', 2:'#79553a', 3:'#8a8a8a', 4:'#6b4a2a', 5:'#3e6b27', 6:'#dbcf9a', 7:'#a9834e', 12:'#3e7a2e' };
+const BLOCK_NAMES = { 1:'Трава', 2:'Земля', 3:'Камень', 4:'Дерево', 5:'Листва', 6:'Песок', 7:'Доски', 12:'Кактус' };
+const HARDNESS = { 1:0.45, 2:0.45, 3:1.4, 4:0.9, 5:0.15, 6:0.35, 7:0.8, 9:1.8, 10:2.2, 12:0.5 };
+const HOTBAR = [1,2,3,4,7,5,6,12];
+
+let SEED = (Math.floor(Math.random() * 100000) + 1);
+
+function hash2(ix, iz) {
+  let h = Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function hash3(ix, iy, iz) {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 2246822519) + Math.imul(iz, 668265263) + SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function noise2(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+  const c000 = hash3(ix, iy, iz), c100 = hash3(ix + 1, iy, iz);
+  const c010 = hash3(ix, iy + 1, iz), c110 = hash3(ix + 1, iy + 1, iz);
+  const c001 = hash3(ix, iy, iz + 1), c101 = hash3(ix + 1, iy, iz + 1);
+  const c011 = hash3(ix, iy + 1, iz + 1), c111 = hash3(ix + 1, iy + 1, iz + 1);
+  const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
+  const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
+  const y0 = x00 + (x10 - x00) * uy, y1 = x01 + (x11 - x01) * uy;
+  return y0 + (y1 - y0) * uz;
+}
+function fbm2(x, z) {
+  return noise2(x, z) * 0.5 + noise2(x * 2.1 + 100, z * 2.1 + 100) * 0.3 + noise2(x * 4.3 + 200, z * 4.3 + 200) * 0.2;
+}
+function heightAt(x, z) {
+  const cont = fbm2(x * 0.008 + 3000, z * 0.008 + 3000);
+  const hills = fbm2(x * 0.03 + 900, z * 0.03 + 900);
+  return Math.floor(2 + cont * 24 + hills * 8);
+}
+function biomeAt(x, z) {
+  const b = fbm2(x * 0.015 + 700, z * 0.015 + 700);
+  if (b > 0.62) return 'desert';
+  if (b < 0.4) return 'forest';
+  return 'plains';
+}
+function treeAt(x, z) {
+  const biome = biomeAt(x, z);
+  const p = biome === 'forest' ? 0.025 : biome === 'plains' ? 0.006 : 0;
+  return p > 0 && hash2(x * 3 + 11, z * 3 + 29) < p;
+}
+function cactusAt(x, z) {
+  return biomeAt(x, z) === 'desert' && hash2(x * 5 + 3, z * 5 + 17) < 0.01;
+}
+
+function makeAtlas() {
+  const T = 16, canvas = document.createElement('canvas');
+  canvas.width = T * 16; canvas.height = T;
+  const g = canvas.getContext('2d');
+  function speckle(tile, base, spots, count) {
+    g.fillStyle = base; g.fillRect(tile * T, 0, T, T);
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = spots[i % spots.length];
+      g.fillRect(tile * T + Math.floor(hash2(i * 7 + tile * 31, i * 13 + tile) * T),
+                 Math.floor(hash2(i * 17 + tile, i * 5 + tile * 3) * T), 1, 1);
+    }
+  }
+  speckle(0, '#5a9c3a', ['#4f8c32', '#68ad44', '#549436'], 60);
+  speckle(1, '#79553a', ['#6b4a30', '#86603f'], 40);
+  g.fillStyle = '#5a9c3a'; g.fillRect(1 * T, 0, T, 4);
+  for (let x = 0; x < T; x++) if (hash2(x, 999) < 0.5) g.fillRect(1 * T + x, 4, 1, 1);
+  speckle(2, '#79553a', ['#6b4a30', '#86603f', '#5f412a'], 60);
+  speckle(3, '#8a8a8a', ['#7d7d7d', '#979797', '#747474'], 60);
+  g.fillStyle = '#6b4a2a'; g.fillRect(4 * T, 0, T, T);
+  for (let x = 0; x < T; x++) { g.fillStyle = hash2(x, 55) < 0.5 ? '#5d3f22' : '#75522e'; g.fillRect(4 * T + x, 0, 1, T); }
+  g.fillStyle = '#4a3319'; g.fillRect(4 * T + 3, 0, 1, T); g.fillRect(4 * T + 10, 0, 1, T);
+  speckle(5, '#3e6b27', ['#345c1f', '#4a7c30', '#2c4e1a'], 80);
+  speckle(6, '#dbcf9a', ['#d1c48c', '#e5daa8'], 50);
+  speckle(7, '#a9834e', ['#9c7844', '#b58e58'], 30);
+  g.fillStyle = '#8a6a3c';
+  for (let y = 3; y < T; y += 5) g.fillRect(7 * T, y, T, 1);
+  speckle(8, '#3a3a3a', ['#2c2c2c', '#4a4a4a', '#242424'], 70);
+  speckle(9, '#8a8a8a', ['#7d7d7d', '#979797'], 30);
+  g.fillStyle = '#1c1c1c';
+  for (let i = 0; i < 9; i++) g.fillRect(9 * T + 2 + Math.floor(hash2(i, 1) * 11), 2 + Math.floor(hash2(i, 2) * 11), 2, 2);
+  speckle(10, '#8a8a8a', ['#7d7d7d', '#979797'], 30);
+  g.fillStyle = '#d8a878';
+  for (let i = 0; i < 8; i++) g.fillRect(10 * T + 2 + Math.floor(hash2(i, 3) * 11), 2 + Math.floor(hash2(i, 4) * 11), 2, 2);
+  g.fillStyle = '#3a6fd8'; g.globalAlpha = 0.85; g.fillRect(11 * T, 0, T, T); g.globalAlpha = 1;
+  speckle(11, '#3a6fd8', ['#3565c4', '#4579e0'], 25);
+  g.fillStyle = '#6b4a2a'; g.fillRect(12 * T, 0, T, T);
+  for (let i = 0; i < 40; i++) { g.fillStyle = hash2(i, 66) < 0.5 ? '#5d3f22' : '#75522e'; g.fillRect(12 * T + Math.floor(hash2(i, 67) * T), Math.floor(hash2(i, 68) * T), 1, 1); }
+  g.strokeStyle = '#7fb85f';
+  for (let x = 1; x < T; x += 4) { g.beginPath(); g.moveTo(13 * T + x, 0); g.lineTo(13 * T + x, T); g.stroke(); }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+const chunks = new Map();
+const edits = new Map();
+function chunkKey(cx, cz) { return cx + ',' + cz; }
+function idx(lx, y, lz) { return lx + lz * CHUNK + y * CHUNK * CHUNK; }
+
+function ensureChunkData(cx, cz) {
+  const key = chunkKey(cx, cz);
+  let ch = chunks.get(key);
+  if (ch) return ch;
+  const data = new Uint8Array(CHUNK * CHUNK * WORLD_H);
+  for (let lz = 0; lz < CHUNK; lz++) {
+    for (let lx = 0; lx < CHUNK; lx++) {
+      const wx = cx * CHUNK + lx, wz = cz * CHUNK + lz;
+      const h = heightAt(wx, wz);
+      const beach = h <= SEA + 1;
+      for (let y = 0; y <= h; y++) {
+        let b = BLOCK.STONE;
+        if (y === h) b = (beach || biomeAt(wx, wz) === 'desert') ? BLOCK.SAND : BLOCK.GRASS;
+        else if (y >= h - 3) b = beach ? BLOCK.SAND : BLOCK.DIRT;
+        if (b === BLOCK.STONE) {
+          if (y < 40 && hash3(wx, y, wz) < 0.012) b = BLOCK.COAL;
+          else if (y < 24 && hash3(wx + 7, y + 7, wz + 7) < 0.008) b = BLOCK.IRON;
+        }
+        if (y === 0) b = BLOCK.BEDROCK;
+        if (y > 1 && y < h - 1 && noise3(wx * 0.09, y * 0.09, wz * 0.09) > 0.73) b = BLOCK.AIR;
+        data[idx(lx, y, lz)] = b;
+      }
+      for (let y = h + 1; y <= SEA; y++) data[idx(lx, y, lz)] = BLOCK.WATER;
+    }
+  }
+  for (let tz = -3; tz < CHUNK + 3; tz++) {
+    for (let tx = -3; tx < CHUNK + 3; tx++) {
+      const wx = cx * CHUNK + tx, wz = cz * CHUNK + tz;
+      const h = heightAt(wx, wz);
+      if (h > SEA + 1 && treeAt(wx, wz) && h < WORLD_H - 9) {
+        const th = 4 + Math.floor(hash2(wx, wz * 7) * 2);
+        const put = (px, py, pz, b) => {
+          const lx = px - cx * CHUNK, lz = pz - cz * CHUNK;
+          if (lx < 0 || lx >= CHUNK || lz < 0 || lz >= CHUNK || py < 0 || py >= WORLD_H) return;
+          if (data[idx(lx, py, lz)] === BLOCK.AIR || b === BLOCK.WOOD) data[idx(lx, py, lz)] = b;
+        };
+        for (let dy = 1; dy <= th; dy++) put(wx, h + dy, wz, BLOCK.WOOD);
+        for (let dy = th - 1; dy <= th + 2; dy++) {
+          const r = dy <= th ? 2 : 1;
+          for (let ox = -r; ox <= r; ox++) for (let oz = -r; oz <= r; oz++) {
+            if (ox === 0 && oz === 0 && dy <= th) continue;
+            if (Math.abs(ox) === r && Math.abs(oz) === r && hash2(wx + ox * 5, wz + oz * 5 + dy) < 0.5) continue;
+            put(wx + ox, h + dy, wz + oz, BLOCK.LEAVES);
+          }
+        }
+        put(wx, h + th + 3, wz, BLOCK.LEAVES);
+      }
+      if (cactusAt(wx, wz) && h > SEA + 1 && h < WORLD_H - 5) {
+        const chh = 2 + Math.floor(hash2(wx, wz * 13) * 2);
+        for (let dy = 1; dy <= chh; dy++) {
+          const lx = wx - cx * CHUNK, lz = wz - cz * CHUNK;
+          if (lx >= 0 && lx < CHUNK && lz >= 0 && lz < CHUNK) data[idx(lx, h + dy, lz)] = BLOCK.CACTUS;
+        }
+      }
+    }
+  }
+  const em = edits.get(key);
+  if (em) em.forEach((v, i) => { data[i] = v; });
+  ch = { cx, cz, data, mesh: null, waterMesh: null };
+  chunks.set(key, ch);
+  return ch;
+}
+
+function getBlock(x, y, z) {
+  if (y < 0) return BLOCK.BEDROCK;
+  if (y >= WORLD_H) return BLOCK.AIR;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const ch = ensureChunkData(cx, cz);
+  return ch.data[idx(x - cx * CHUNK, y, z - cz * CHUNK)];
+}
+function isSolid(x, y, z) { return getBlock(x, y, z) !== BLOCK.AIR && getBlock(x, y, z) !== BLOCK.WATER; }
+
+function recordEdit(x, y, z, v) {
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const key = chunkKey(cx, cz);
+  let em = edits.get(key);
+  if (!em) { em = new Map(); edits.set(key, em); }
+  em.set(idx(x - cx * CHUNK, y, z - cz * CHUNK), v);
+}
+function setBlock(x, y, z, v, record) {
+  if (y < 0 || y >= WORLD_H) return;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const ch = ensureChunkData(cx, cz);
+  const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+  ch.data[idx(lx, y, lz)] = v;
+  if (record !== false) recordEdit(x, y, z, v);
+  rebuildChunk(cx, cz);
+  if (lx === 0) rebuildChunk(cx - 1, cz);
+  if (lx === CHUNK - 1) rebuildChunk(cx + 1, cz);
+  if (lz === 0) rebuildChunk(cx, cz - 1);
+  if (lz === CHUNK - 1) rebuildChunk(cx, cz + 1);
+}
+
+const FACES = [
+  { dir: [-1, 0, 0], corners: [[0,1,0],[0,0,0],[0,1,1],[0,0,1]] },
+  { dir: [ 1, 0, 0], corners: [[1,1,1],[1,0,1],[1,1,0],[1,0,0]] },
+  { dir: [0,-1, 0], corners: [[1,0,1],[0,0,1],[1,0,0],[0,0,0]] },
+  { dir: [0, 1, 0], corners: [[0,1,1],[1,1,1],[0,1,0],[1,1,0]] },
+  { dir: [0, 0,-1], corners: [[1,0,0],[0,0,0],[1,1,0],[0,1,0]] },
+  { dir: [0, 0, 1], corners: [[0,0,1],[1,0,1],[0,1,1],[1,1,1]] },
+];
+const FACE_UV = [[0,1],[0,0],[1,1],[1,0]];
+const FACE_SHADE = [0.8, 0.8, 0.5, 1.0, 0.65, 0.65];
+
+let atlasTex, chunkMaterial, waterMaterial, scene;
+
+function buildChunkMesh(cx, cz) {
+  const ch = ensureChunkData(cx, cz);
+  const pos = [], uv = [], col = [], ind = [];
+  const wpos = [], wuv = [], wcol = [], wind = [];
+  for (let y = 0; y < WORLD_H; y++) {
+    for (let lz = 0; lz < CHUNK; lz++) {
+      for (let lx = 0; lx < CHUNK; lx++) {
+        const b = ch.data[idx(lx, y, lz)];
+        if (!b) continue;
+        const wx = cx * CHUNK + lx, wz = cz * CHUNK + lz;
+        if (b === BLOCK.WATER) {
+          for (let f = 0; f < 6; f++) {
+            const face = FACES[f];
+            const nb = getBlock(wx + face.dir[0], y + face.dir[1], wz + face.dir[2]);
+            if (nb !== BLOCK.AIR) continue;
+            const u0 = (11 * 16 + 0.5) / 256, u1 = (11 * 16 + 15.5) / 256;
+            const v0 = 0.5 / 16, v1 = 15.5 / 16;
+            const base = wpos.length / 3;
+            for (let c = 0; c < 4; c++) {
+              const corner = face.corners[c];
+              wpos.push(wx + corner[0], y + corner[1], wz + corner[2]);
+              wuv.push(FACE_UV[c][0] ? u1 : u0, FACE_UV[c][1] ? v1 : v0);
+              wcol.push(1, 1, 1);
+            }
+            wind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+          }
+          continue;
+        }
+        for (let f = 0; f < 6; f++) {
+          const face = FACES[f];
+          if (isSolid(wx + face.dir[0], y + face.dir[1], wz + face.dir[2])) continue;
+          const tiles = BLOCK_TILES[b];
+          const tile = f === 3 ? tiles[0] : f === 2 ? tiles[1] : tiles[2];
+          const u0 = (tile * 16 + 0.5) / 256, u1 = (tile * 16 + 15.5) / 256;
+          const v0 = 0.5 / 16, v1 = 15.5 / 16;
+          const shade = FACE_SHADE[f];
+          const base = pos.length / 3;
+          for (let c = 0; c < 4; c++) {
+            const corner = face.corners[c];
+            pos.push(wx + corner[0], y + corner[1], wz + corner[2]);
+            uv.push(FACE_UV[c][0] ? u1 : u0, FACE_UV[c][1] ? v1 : v0);
+            col.push(shade, shade, shade);
+          }
+          ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+        }
+      }
+    }
+  }
+  if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
+  if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); ch.waterMesh = null; }
+  ch.empty = !ind.length && !wind.length;
+  if (ind.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(ind);
+    ch.mesh = new THREE.Mesh(geo, chunkMaterial);
+    scene.add(ch.mesh);
+  }
+  if (wind.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(wcol, 3));
+    geo.setIndex(wind);
+    ch.waterMesh = new THREE.Mesh(geo, waterMaterial);
+    scene.add(ch.waterMesh);
+  }
+}
+function rebuildChunk(cx, cz) { buildChunkMesh(cx, cz); }
+
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+scene = new THREE.Scene();
+const SKY_DAY = new THREE.Color(0x87ceeb), SKY_NIGHT = new THREE.Color(0x070b1e);
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, RENDER_DIST * 16 - 8);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 400);
+camera.rotation.order = 'YXZ';
+
+atlasTex = makeAtlas();
+chunkMaterial = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
+waterMaterial = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(ambient);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+dirLight.position.set(0.5, 1, 0.3);
+scene.add(dirLight);
+
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({ color: 0xffdf6b, fog: false, depthWrite: false }));
+const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false, depthWrite: false }));
+scene.add(sunMesh); scene.add(moonMesh);
+
+const starGeo = new THREE.BufferGeometry();
+{
+  const sp = [];
+  for (let i = 0; i < 350; i++) {
+    const v = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(250);
+    sp.push(v.x, v.y, v.z);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
+const clouds = new THREE.Group();
+for (let i = 0; i < 26; i++) {
+  const w = 10 + Math.random() * 22, d = 6 + Math.random() * 14;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.6, d), cloudMat);
+  m.position.set((Math.random() - 0.5) * 320, 82 + Math.random() * 6, (Math.random() - 0.5) * 320);
+  clouds.add(m);
+}
+scene.add(clouds);
+
+const highlight = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)),
+  new THREE.LineBasicMaterial({ color: 0x000000 })
+);
+highlight.visible = false;
+scene.add(highlight);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const player = {
+  pos: new THREE.Vector3(8.5, 0, 8.5),
+  vel: new THREE.Vector3(),
+  onGround: false, fly: false, yaw: 0, pitch: 0,
+  hp: 20, air: 10, mode: 'creative',
+  lastDamage: -99, dead: false,
+};
+player.pos.y = heightAt(8, 8) + 2;
+const inv = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 12: 0 };
+let timeOfDay = 0.25;
+
+function boxCollides(px, py, pz, hw, hh) {
+  for (let x = Math.floor(px - hw); x <= Math.floor(px + hw); x++)
+    for (let y = Math.floor(py); y <= Math.floor(py + hh); y++)
+      for (let z = Math.floor(pz - hw); z <= Math.floor(pz + hw); z++)
+        if (isSolid(x, y, z)) return true;
+  return false;
+}
+
+function moveEntity(ent, dt, hw, hh) {
+  let blockedX = false, blockedZ = false, landed = false;
+  const nx = ent.pos.x + ent.vel.x * dt;
+  if (!boxCollides(nx, ent.pos.y, ent.pos.z, hw, hh)) ent.pos.x = nx; else { ent.vel.x = 0; blockedX = true; }
+  const nz = ent.pos.z + ent.vel.z * dt;
+  if (!boxCollides(ent.pos.x, ent.pos.y, nz, hw, hh)) ent.pos.z = nz; else { ent.vel.z = 0; blockedZ = true; }
+  const ny = ent.pos.y + ent.vel.y * dt;
+  if (!boxCollides(ent.pos.x, ny, ent.pos.z, hw, hh)) {
+    ent.pos.y = ny;
+    ent.onGround = false;
+  } else {
+    if (ent.vel.y < 0) { ent.onGround = true; landed = true; }
+    ent.vel.y = 0;
+  }
+  return { blockedX, blockedZ, landed };
+}
+
+const keys = new Set();
+let locked = false;
+let mouse0 = false;
+
+const menuEl = document.getElementById('menu');
+const deathEl = document.getElementById('death');
+
+document.addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  if (e.code === 'KeyF' && player.mode === 'creative') player.fly = !player.fly;
+  if (e.code === 'KeyG') toggleMode();
+  if (/^Digit[1-8]$/.test(e.code)) selectSlot(parseInt(e.code.slice(5)) - 1);
+});
+document.addEventListener('keyup', (e) => keys.delete(e.code));
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('wheel', (e) => {
+  if (!locked) return;
+  selectSlot((selected + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length);
+});
+document.addEventListener('mousemove', (e) => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch -= e.movementY * 0.0022;
+  player.pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, player.pitch));
+});
+document.addEventListener('mousedown', (e) => {
+  if (!locked) return;
+  if (e.button === 0) mouse0 = true;
+  if (e.button === 2) placeBlock();
+});
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) { mouse0 = false; mining.x = null; }
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (!locked) {
+    if (!player.dead) menuEl.classList.remove('hidden');
+  } else {
+    menuEl.classList.add('hidden');
+    deathEl.classList.add('hidden');
+  }
+});
+
+let selected = 0;
+const hotbarEl = document.getElementById('hotbar');
+function renderHotbar() {
+  hotbarEl.innerHTML = '';
+  HOTBAR.forEach((b, i) => {
+    const d = document.createElement('div');
+    d.className = 'slot' + (i === selected ? ' sel' : '');
+    const cnt = player.mode === 'survival' ? '<span class="cnt">' + (inv[b] || 0) + '</span>' : '';
+    d.innerHTML = '<span class="num">' + (i + 1) + '</span>' +
+      '<span class="swatch" style="background:' + BLOCK_COLORS[b] + '"></span>' +
+      '<span>' + BLOCK_NAMES[b] + '</span>' + cnt;
+    hotbarEl.appendChild(d);
+  });
+}
+function selectSlot(i) { selected = i; renderHotbar(); }
+
+function toggleMode() {
+  player.mode = player.mode === 'creative' ? 'survival' : 'creative';
+  if (player.mode === 'survival') player.fly = false;
+  document.getElementById('modeBtn').textContent = 'Режим: ' + (player.mode === 'creative' ? 'творческий' : 'выживание');
+  renderHotbar();
+  updateHp();
+}
+
+function updateHp() {
+  const wrap = document.getElementById('hpwrap');
+  const text = document.getElementById('hptext');
+  if (player.mode === 'creative') {
+    wrap.style.display = 'none'; text.textContent = '';
+  } else {
+    wrap.style.display = 'block';
+    document.getElementById('hpbar').style.width = Math.max(0, player.hp / 20 * 100) + '%';
+    text.textContent = 'Здоровье ' + Math.ceil(Math.max(0, player.hp)) + '/20';
+  }
+}
+
+function takeDamage(d) {
+  if (player.mode === 'creative' || player.dead || d <= 0) return;
+  player.hp -= d;
+  player.lastDamage = gameTime;
+  const flash = document.getElementById('flash');
+  flash.style.transition = 'none'; flash.style.opacity = '0.5';
+  requestAnimationFrame(() => { flash.style.transition = 'opacity 0.4s'; flash.style.opacity = '0'; });
+  tone(110, 0.25, 'sawtooth', 0.2, -60);
+  if (player.hp <= 0) {
+    player.hp = 0;
+    player.dead = true;
+    document.exitPointerLock();
+    deathEl.classList.remove('hidden');
+    menuEl.classList.add('hidden');
+  }
+  updateHp();
+}
+
+function respawn() {
+  player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+  player.vel.set(0, 0, 0);
+  player.hp = 20; player.air = 10; player.dead = false;
+  deathEl.classList.add('hidden');
+  updateHp();
+  canvas.requestPointerLock();
+}
+document.getElementById('respawnBtn').addEventListener('click', respawn);
+
+function raycastVoxel(origin, dir, maxDist) {
+  let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
+  if (isSolid(x, y, z)) return { x, y, z, nx: 0, ny: 1, nz: 0, t: 0 };
+  const stepX = dir.x > 0 ? 1 : -1, stepY = dir.y > 0 ? 1 : -1, stepZ = dir.z > 0 ? 1 : -1;
+  const tdx = Math.abs(1 / dir.x), tdy = Math.abs(1 / dir.y), tdz = Math.abs(1 / dir.z);
+  let tmx = tdx === Infinity ? Infinity : (dir.x > 0 ? (x + 1 - origin.x) : (origin.x - x)) * tdx;
+  let tmy = tdy === Infinity ? Infinity : (dir.y > 0 ? (y + 1 - origin.y) : (origin.y - y)) * tdy;
+  let tmz = tdz === Infinity ? Infinity : (dir.z > 0 ? (z + 1 - origin.z) : (origin.z - z)) * tdz;
+  let t = 0;
+  while (t <= maxDist) {
+    let nx = 0, ny = 0, nz = 0;
+    if (tmx < tmy && tmx < tmz) { x += stepX; t = tmx; tmx += tdx; nx = -stepX; }
+    else if (tmy < tmz) { y += stepY; t = tmy; tmy += tdy; ny = -stepY; }
+    else { z += stepZ; t = tmz; tmz += tdz; nz = -stepZ; }
+    if (t > maxDist) break;
+    if (isSolid(x, y, z)) return { x, y, z, nx, ny, nz, t };
+  }
+  return null;
+}
+const camDir = new THREE.Vector3();
+function raycastFromCamera(maxDist) {
+  camera.getWorldDirection(camDir);
+  return raycastVoxel(camera.position, camDir, maxDist);
+}
+
+function rayAABB(o, d, min, max) {
+  let tmin = 0, tmax = Infinity;
+  for (const ax of ['x', 'y', 'z']) {
+    const inv = 1 / d[ax];
+    let t1 = (min[ax] - o[ax]) * inv, t2 = (max[ax] - o[ax]) * inv;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return Infinity;
+  }
+  return tmin;
+}
+
+const zombies = [];
+const zSkin = 0x4e7a3a, zShirt = 0x2e8b8b, zPants = 0x35406b;
+function makeZombieMesh() {
+  const group = new THREE.Group();
+  const matSkin = new THREE.MeshLambertMaterial({ color: zSkin });
+  const matShirt = new THREE.MeshLambertMaterial({ color: zShirt });
+  const matPants = new THREE.MeshLambertMaterial({ color: zPants });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), matSkin);
+  head.position.y = 1.75; group.add(head);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.25), matShirt);
+  body.position.y = 1.125; group.add(body);
+  function limb(mat, w, h) {
+    const geo = new THREE.BoxGeometry(w, h, w);
+    geo.translate(0, -h / 2, 0);
+    return new THREE.Mesh(geo, mat);
+  }
+  const armL = limb(matSkin, 0.22, 0.75); armL.position.set(-0.36, 1.45, 0); armL.rotation.x = -Math.PI / 2;
+  const armR = limb(matSkin, 0.22, 0.75); armR.position.set(0.36, 1.45, 0); armR.rotation.x = -Math.PI / 2;
+  const legL = limb(matPants, 0.24, 0.75); legL.position.set(-0.13, 0.75, 0);
+  const legR = limb(matPants, 0.24, 0.75); legR.position.set(0.13, 0.75, 0);
+  group.add(armL); group.add(armR); group.add(legL); group.add(legR);
+  group.userData = { armL, armR, legL, legR, mats: [matSkin, matShirt, matPants] };
+  return group;
+}
+function surfaceY(x, z) {
+  for (let y = WORLD_H - 1; y > 0; y--) {
+    const b = getBlock(x, y, z);
+    if (b !== BLOCK.AIR) {
+      if (b === BLOCK.WATER) return -1;
+      return y + 1;
+    }
+  }
+  return -1;
+}
+function spawnZombie() {
+  const a = Math.random() * Math.PI * 2;
+  const d = 24 + Math.random() * 18;
+  const x = Math.floor(player.pos.x + Math.cos(a) * d);
+  const z = Math.floor(player.pos.z + Math.sin(a) * d);
+  const y = surfaceY(x, z);
+  if (y < 0 || y > WORLD_H - 3) return;
+  const zomb = {
+    pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
+    vel: new THREE.Vector3(),
+    yaw: Math.random() * Math.PI * 2,
+    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0, burning: false,
+  };
+  zomb.mesh = makeZombieMesh();
+  scene.add(zomb.mesh);
+  zombies.push(zomb);
+}
+function updateZombies(dt, dayFactor) {
+  const night = dayFactor < 0.35;
+  if (night && zombies.length < 8 && Math.random() < dt * 0.4) spawnZombie();
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i];
+    const dx = player.pos.x - z.pos.x, dz = player.pos.z - z.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 80 || (!night && dayFactor > 0.5)) {
+      scene.remove(z.mesh);
+      zombies.splice(i, 1);
+      continue;
+    }
+    if (dayFactor > 0.5) {
+      z.hp -= dt * 3;
+      z.hurtT = 0.2;
+    }
+    let speed = 0;
+    if (!player.dead && dist < 28) {
+      z.yaw = Math.atan2(dx, dz);
+      speed = 2.2;
+    } else {
+      z.wanderT -= dt;
+      if (z.wanderT <= 0) { z.wanderT = 2 + Math.random() * 3; z.yaw = Math.random() * Math.PI * 2; }
+      speed = 0.8;
+    }
+    z.vel.x = Math.sin(z.yaw) * speed;
+    z.vel.z = Math.cos(z.yaw) * speed;
+    z.vel.y -= GRAVITY * dt;
+    const res = moveEntity(z, dt, 0.3, 1.9);
+    if ((res.blockedX || res.blockedZ) && z.onGround) z.vel.y = 8.5;
+    if (z.hurtT > 0) z.hurtT -= dt;
+    z.attackCd -= dt;
+    if (!player.dead && dist < 1.1 && Math.abs(player.pos.y - z.pos.y) < 2 && z.attackCd <= 0) {
+      z.attackCd = 1;
+      takeDamage(2);
+      const kx = dx / (dist || 1), kz = dz / (dist || 1);
+      player.vel.x += kx * 4; player.vel.z += kz * 4; player.vel.y = Math.max(player.vel.y, 3);
+    }
+    z.walk += speed * dt * 4;
+    const u = z.mesh.userData;
+    const swing = Math.sin(z.walk) * 0.6;
+    u.legL.rotation.x = swing; u.legR.rotation.x = -swing;
+    u.armL.rotation.x = -Math.PI / 2 + Math.sin(z.walk) * 0.15;
+    u.armR.rotation.x = -Math.PI / 2 - Math.sin(z.walk) * 0.15;
+    u.mats.forEach((m) => {
+      m.emissive.setHex(z.hurtT > 0 ? 0x881111 : 0x000000);
+    });
+    z.mesh.position.copy(z.pos);
+    z.mesh.rotation.y = z.yaw;
+  }
+}
+
+let actx = null;
+function tone(freq, dur, type, vol, slide) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, actx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), actx.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (err) {}
+}
+
+const mining = { x: null, y: null, z: null, progress: 0, total: 1 };
+let attackCd = 0;
+const mineProgEl = document.getElementById('mineprog');
+
+function tryAttackOrMine(dt) {
+  if (!locked || player.dead) { mineProgEl.style.display = 'none'; return; }
+  camera.getWorldDirection(camDir);
+  const blockHit = raycastFromCamera(5);
+  let zt = Infinity, targetZombie = null;
+  for (const z of zombies) {
+    const t = rayAABB(camera.position, camDir,
+      { x: z.pos.x - 0.4, y: z.pos.y, z: z.pos.z - 0.4 },
+      { x: z.pos.x + 0.4, y: z.pos.y + 2.0, z: z.pos.z + 0.4 });
+    if (t < 4.2 && t < zt) { zt = t; targetZombie = z; }
+  }
+  if (mouse0 && targetZombie && (!blockHit || zt < blockHit.t)) {
+    if (attackCd <= 0) {
+      attackCd = 0.35;
+      const z = targetZombie;
+      z.hp -= 3;
+      z.hurtT = 0.3;
+      const d = Math.hypot(z.pos.x - player.pos.x, z.pos.z - player.pos.z) || 1;
+      z.vel.x += (z.pos.x - player.pos.x) / d * 6;
+      z.vel.z += (z.pos.z - player.pos.z) / d * 6;
+      z.vel.y = 4;
+      tone(180, 0.1, 'square', 0.12, -80);
+      if (z.hp <= 0) {
+        scene.remove(z.mesh);
+        zombies.splice(zombies.indexOf(z), 1);
+        tone(90, 0.3, 'sawtooth', 0.15, -50);
+      }
+    }
+    mineProgEl.style.display = 'none';
+    return;
+  }
+  if (!mouse0 || !blockHit) {
+    mining.x = null;
+    mineProgEl.style.display = 'none';
+    return;
+  }
+  if (player.mode === 'creative') {
+    breakBlock(blockHit.x, blockHit.y, blockHit.z);
+    mouse0 = false;
+    mining.x = null;
+    mineProgEl.style.display = 'none';
+    return;
+  }
+  if (mining.x !== blockHit.x || mining.y !== blockHit.y || mining.z !== blockHit.z) {
+    mining.x = blockHit.x; mining.y = blockHit.y; mining.z = blockHit.z;
+    mining.progress = 0;
+    mining.total = HARDNESS[getBlock(blockHit.x, blockHit.y, blockHit.z)] || Infinity;
+  }
+  if (mining.total === Infinity) { mineProgEl.style.display = 'none'; return; }
+  mining.progress += dt;
+  if (mining.progress >= mining.total) {
+    breakBlock(mining.x, mining.y, mining.z);
+    mining.x = null;
+    mineProgEl.style.display = 'none';
+  } else {
+    mineProgEl.style.display = 'block';
+    mineProgEl.firstElementChild.style.width = (mining.progress / mining.total * 100) + '%';
+  }
+}
+
+function breakBlock(x, y, z) {
+  const b = getBlock(x, y, z);
+  if (b === BLOCK.AIR || b === BLOCK.WATER || b === BLOCK.BEDROCK || y <= 0) return;
+  setBlock(x, y, z, BLOCK.AIR);
+  if (player.mode === 'survival' && inv[b] !== undefined) {
+    inv[b] = (inv[b] || 0) + 1;
+    renderHotbar();
+  }
+  tone(90, 0.12, 'square', 0.1, -40);
+}
+
+function placeBlock() {
+  const hit = raycastFromCamera(5);
+  if (!hit) return;
+  const bx = hit.x + hit.nx, by = hit.y + hit.ny, bz = hit.z + hit.nz;
+  const cur = getBlock(bx, by, bz);
+  if (cur !== BLOCK.AIR && cur !== BLOCK.WATER) return;
+  if (bx + 1 > player.pos.x - 0.3 && bx < player.pos.x + 0.3 &&
+      by + 1 > player.pos.y && by < player.pos.y + 1.8 &&
+      bz + 1 > player.pos.z - 0.3 && bz < player.pos.z + 0.3) return;
+  const b = HOTBAR[selected];
+  if (player.mode === 'survival') {
+    if (!inv[b]) return;
+    inv[b]--;
+    renderHotbar();
+  }
+  setBlock(bx, by, bz, b);
+  tone(240, 0.08, 'square', 0.1, 60);
+}
+
+function saveWorld() {
+  try {
+    const ed = [];
+    edits.forEach((m, key) => {
+      const flat = [];
+      m.forEach((v, i) => { flat.push(i, v); });
+      ed.push([key, flat]);
+    });
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      seed: SEED,
+      time: timeOfDay,
+      mode: player.mode,
+      hp: player.hp,
+      inv,
+      player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
+      edits: ed,
+    }));
+  } catch (err) {}
+}
+function loadWorld() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    SEED = s.seed;
+    timeOfDay = s.time || 0.25;
+    player.mode = s.mode || 'creative';
+    player.hp = s.hp || 20;
+    Object.assign(inv, s.inv || {});
+    player.pos.set(s.player.x, s.player.y, s.player.z);
+    player.yaw = s.player.yaw; player.pitch = s.player.pitch;
+    player.fly = !!s.player.fly && player.mode === 'creative';
+    (s.edits || []).forEach(([key, flat]) => {
+      const m = new Map();
+      for (let i = 0; i < flat.length; i += 2) m.set(flat[i], flat[i + 1]);
+      edits.set(key, m);
+    });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+function newWorld() {
+  edits.forEach((m) => m.clear());
+  edits.clear();
+  chunks.forEach((ch) => {
+    if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); }
+    if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); }
+  });
+  chunks.clear();
+  zombies.forEach((z) => scene.remove(z.mesh));
+  zombies.length = 0;
+  SEED = Math.floor(Math.random() * 100000) + 1;
+  timeOfDay = 0.25;
+  player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+  player.vel.set(0, 0, 0);
+  player.hp = 20; player.dead = false; player.air = 10;
+  Object.keys(inv).forEach((k) => { inv[k] = 0; });
+  saveWorld();
+  renderHotbar();
+  updateHp();
+  canvas.requestPointerLock();
+}
+document.getElementById('playBtn').addEventListener('click', () => canvas.requestPointerLock());
+document.getElementById('saveBtn').addEventListener('click', () => { saveWorld(); });
+document.getElementById('modeBtn').addEventListener('click', toggleMode);
+document.getElementById('newBtn').addEventListener('click', newWorld);
+window.addEventListener('beforeunload', saveWorld);
+setInterval(() => { if (locked) saveWorld(); }, 20000);
+
+function streamChunks() {
+  const pcx = Math.floor(player.pos.x / CHUNK), pcz = Math.floor(player.pos.z / CHUNK);
+  let built = 0;
+  for (let r = 0; r <= RENDER_DIST && built < 2; r++) {
+    for (let dx = -r; dx <= r && built < 2; dx++) {
+      for (let dz = -r; dz <= r && built < 2; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const ch = chunks.get(chunkKey(pcx + dx, pcz + dz));
+        if (!ch || (!ch.mesh && !ch.waterMesh && !ch.empty)) {
+          buildChunkMesh(pcx + dx, pcz + dz);
+          built++;
+        }
+      }
+    }
+  }
+  chunks.forEach((ch) => {
+    if ((ch.mesh || ch.waterMesh) && Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > RENDER_DIST + 1) {
+      if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
+      if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); ch.waterMesh = null; }
+    }
+  });
+}
+
+let gameTime = 0;
+let lastTime = performance.now();
+let fps = 0, frames = 0, fpsTime = 0;
+const infoEl = document.getElementById('info');
+const tintEl = document.getElementById('tint');
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  gameTime += dt;
+  frames++; fpsTime += dt;
+  if (fpsTime >= 0.5) { fps = Math.round(frames / fpsTime); frames = 0; fpsTime = 0; }
+
+  timeOfDay = (timeOfDay + dt / DAY_LENGTH) % 1;
+  const sunAngle = timeOfDay * Math.PI * 2;
+  const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle), 0.25).normalize();
+  const dayFactor = Math.max(0, Math.min(1, sunDir.y * 3 + 0.4));
+  const brightness = 0.22 + 0.78 * dayFactor;
+  const sky = SKY_NIGHT.clone().lerp(SKY_DAY, dayFactor);
+  scene.background.copy(sky);
+  if (!underwater) scene.fog.color.copy(sky);
+  chunkMaterial.color.setScalar(brightness);
+  waterMaterial.color.setScalar(brightness);
+  cloudMat.opacity = 0.15 + 0.35 * dayFactor;
+  starMat.opacity = 1 - dayFactor;
+  ambient.intensity = 0.35 + 0.5 * dayFactor;
+  dirLight.intensity = 0.15 + 0.4 * dayFactor;
+  sunMesh.position.copy(camera.position).addScaledVector(sunDir, 220);
+  sunMesh.lookAt(camera.position);
+  moonMesh.position.copy(camera.position).addScaledVector(sunDir, -220);
+  moonMesh.lookAt(camera.position);
+  stars.position.copy(camera.position);
+
+  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const speed = player.fly ? FLY_SPEED : (sprint ? SPRINT : SPEED);
+  let fx = 0, fz = 0;
+  if (keys.has('KeyW')) { fx -= Math.sin(player.yaw); fz -= Math.cos(player.yaw); }
+  if (keys.has('KeyS')) { fx += Math.sin(player.yaw); fz += Math.cos(player.yaw); }
+  if (keys.has('KeyA')) { fx -= Math.cos(player.yaw); fz += Math.sin(player.yaw); }
+  if (keys.has('KeyD')) { fx += Math.cos(player.yaw); fz -= Math.sin(player.yaw); }
+  const len = Math.hypot(fx, fz);
+  if (len > 0) { fx = fx / len * speed; fz = fz / len * speed; }
+
+  const eyeY = player.pos.y + 1.62;
+  underwater = getBlock(Math.floor(player.pos.x), Math.floor(eyeY), Math.floor(player.pos.z)) === BLOCK.WATER;
+  const bodyInWater = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.5), Math.floor(player.pos.z)) === BLOCK.WATER;
+  tintEl.style.display = underwater ? 'block' : 'none';
+  if (underwater) {
+    scene.fog.near = 2; scene.fog.far = 26;
+    scene.fog.color.set(0x2255aa);
+  } else {
+    scene.fog.near = 40; scene.fog.far = RENDER_DIST * 16 - 8;
+  }
+
+  if (!player.dead) {
+    if (player.fly) {
+      player.vel.x = fx; player.vel.z = fz; player.vel.y = 0;
+      if (keys.has('Space')) player.vel.y = FLY_SPEED;
+      if (sprint) player.vel.y = -FLY_SPEED;
+    } else if (bodyInWater) {
+      player.vel.x = fx * 0.7; player.vel.z = fz * 0.7;
+      player.vel.y -= GRAVITY * 0.25 * dt;
+      if (player.vel.y < -3) player.vel.y = -3;
+      if (keys.has('Space')) player.vel.y = 4.5;
+    } else {
+      player.vel.x = fx; player.vel.z = fz;
+      player.vel.y -= GRAVITY * dt;
+      if (keys.has('Space') && player.onGround) { player.vel.y = JUMP; player.onGround = false; }
+    }
+    const wasVy = player.vel.y;
+    const res = moveEntity(player, dt, 0.3, 1.8);
+    if (res.landed && !player.fly && !bodyInWater && wasVy < -14) {
+      takeDamage(Math.round((-wasVy - 14) * 1.2));
+    }
+    if (player.pos.y < -20) {
+      player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+      player.vel.set(0, 0, 0);
+      takeDamage(6);
+    }
+    if (underwater) {
+      player.air -= dt;
+      if (player.air < 0) { player.air = 0; player.drownT = (player.drownT || 0) + dt; if (player.drownT > 1) { player.drownT = 0; takeDamage(2); } }
+    } else {
+      player.air = Math.min(10, player.air + dt * 4);
+    }
+    if (player.mode === 'survival' && player.hp < 20 && gameTime - player.lastDamage > 8) {
+      player.hp = Math.min(20, player.hp + dt * 0.6);
+      updateHp();
+    }
+  }
+
+  attackCd -= dt;
+  tryAttackOrMine(dt);
+  updateZombies(dt, dayFactor);
+
+  camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+
+  if (locked && !player.dead) {
+    const hit = raycastFromCamera(5);
+    if (hit) {
+      highlight.visible = true;
+      highlight.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+    } else highlight.visible = false;
+  } else highlight.visible = false;
+
+  clouds.children.forEach((c) => {
+    c.position.x += dt * 1.6;
+    if (c.position.x - player.pos.x > 170) c.position.x -= 340;
+    if (c.position.x - player.pos.x < -170) c.position.x += 340;
+  });
+
+  streamChunks();
+
+  if (frames % 10 === 0) {
+    infoEl.textContent =
+      'FPS: ' + fps + '\n' +
+      'XYZ: ' + player.pos.x.toFixed(1) + ' / ' + player.pos.y.toFixed(1) + ' / ' + player.pos.z.toFixed(1) + '\n' +
+      'Режим: ' + (player.mode === 'creative' ? 'творческий' : 'выживание') +
+      (player.fly ? ' (полёт)' : '') + '\n' +
+      'Время: ' + (dayFactor > 0.5 ? '☀ день' : '🌙 ночь');
+    updateHp();
+  }
+
+  renderer.render(scene, camera);
+}
+
+let underwater = false;
+const loaded = loadWorld();
+renderHotbar();
+updateHp();
+for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) buildChunkMesh(dx, dz);
+animate();
+</script>
+</body>
+</html>
