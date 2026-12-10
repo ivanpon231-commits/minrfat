@@ -52,10 +52,16 @@
   .mctab.sel { top: 0; padding-bottom: 13px; background: #dcdcdc; color: #1f1f1f; z-index: 1; }
   .mctab:hover { background: #d8d8d8; }
   #invGrid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 8px 0 10px; max-width: 492px; }
-  .mcslot { width: 40px; height: 40px; background: #8b8b8b; border: 2px solid; border-color: #373737 #ffffff #ffffff #373737; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; }
+  .mcslot { width: 44px; height: 44px; background: #8b8b8b; border: 2px solid; border-color: #373737 #ffffff #ffffff #373737; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; }
   .mcslot:hover { background: #a8a8a8; }
   .mcslot.empty { opacity: 0.35; }
-  .mcslot img { width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
+  .mcslot img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+  #invBody { display: flex; gap: 16px; justify-content: center; align-items: flex-start; margin: 10px 0 4px; }
+  #charBox { background: #1c1c1c; border: 2px solid; border-color: #373737 #ffffff #ffffff #373737; padding: 6px 4px 2px; text-align: center; flex-shrink: 0; }
+  #invChar { display: block; width: 150px; height: 230px; }
+  #charName { color: #e8e8e8; font-size: 12px; padding: 2px 0 4px; }
+  #invRight { max-width: 440px; }
+  #invRight #invGrid { max-width: 440px; }
   .mcslot .cnt { position: absolute; right: 2px; bottom: 0; color: #fff; font-size: 13px; font-weight: bold; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
   .mcslot .dmg { position: absolute; left: 2px; top: 0; color: #ffff55; font-size: 10px; font-weight: bold; text-shadow: 1px 1px 0 #3f3f3f; pointer-events: none; }
   #invHotbar { display: flex; gap: 4px; justify-content: center; padding: 8px 0 2px; border-top: 2px solid #373737; margin-top: 4px; }
@@ -101,6 +107,7 @@
   <div class="mcpanel">
     <h1 class="mctitle">MINRFAT</h1>
     <span class="splash" id="splash">Тоже Майнкрафт!</span>
+    <div style="color:#8ee05a;font-size:12px;text-shadow:1px 1px 0 #1e3a12;margin:-10px 0 12px">Alpha 25</div>
     <button id="playBtn" class="mcbtn">Играть</button>
     <button id="newBtn" class="mcbtn">Создать новый мир</button>
     <button id="worldsBtn" class="mcbtn">Мои миры</button>
@@ -121,7 +128,15 @@
       <button class="mctab" id="tabFood">Еда</button>
     </div>
     <p id="invHint" style="color:#3f3f3f;font-size:12px;margin:6px 0 2px;text-align:center"></p>
-    <div id="invGrid"></div>
+    <div id="invBody">
+      <div id="charBox">
+        <canvas id="invChar" width="150" height="230"></canvas>
+        <div id="charName">Игрок</div>
+      </div>
+      <div id="invRight">
+        <div id="invGrid"></div>
+      </div>
+    </div>
     <div id="invHotbar"></div>
     <div style="text-align:center;margin-top:10px">
       <button id="invCraft" class="btn">Верстак (C)</button>
@@ -1474,6 +1489,7 @@ let locked = false;
 let mouse0 = false;
 let viewMode = 0;
 let headYawOff = 0, lastYaw = 0;
+const pAnim = { legL: 0, legR: 0, armL: 0, armR: 0, lean: 0, headP: 0 };
 let gameStarted = false;
 
 function dirtBackground() {
@@ -2403,7 +2419,7 @@ function updateAnimals(dt, dayFactor) {
 }
 
 let playerModel = null;
-function makePlayerMesh() {
+function makePlayerMesh(targetScene, vis) {
   const group = new THREE.Group();
   const HAIR = '#3b2a1a', HAIR_D = '#2e2013';
   const SKIN = '#c68e63', SKIN_D = '#b57d54', SKIN_L = '#d49b71';
@@ -2504,11 +2520,61 @@ function makePlayerMesh() {
   const legL = limb(matPants, 0.22, 0.68, -0.13, 0.68);
   const legR = limb(matPants, 0.22, 0.68, 0.13, 0.68);
   group.userData = { armL, armR, legL, legR, head };
-  group.visible = false;
-  scene.add(group);
+  group.visible = !!vis;
+  targetScene.add(group);
   return group;
 }
-playerModel = makePlayerMesh();
+playerModel = makePlayerMesh(scene, false);
+
+let charRenderer = null, charScene = null, charCam = null, charModel = null, charItem = null, charT = 0;
+function initCharPreview() {
+  try {
+    const cv = document.getElementById('invChar');
+    charRenderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    charRenderer.setSize(150, 230, false);
+    charScene = new THREE.Scene();
+    charCam = new THREE.PerspectiveCamera(38, 150 / 230, 0.1, 20);
+    charCam.position.set(0, 1.05, 3.7);
+    charCam.lookAt(0, 0.95, 0);
+    charScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.5);
+    dl.position.set(0.6, 1, 0.8);
+    charScene.add(dl);
+    charModel = makePlayerMesh(charScene, true);
+    charModel.rotation.y = 0.5;
+  } catch (err) { charRenderer = null; }
+}
+function renderCharPreview(dt) {
+  if (!charRenderer || !charModel) return;
+  charT += dt;
+  charModel.rotation.y = 0.5 + Math.sin(charT * 0.45) * 0.35;
+  const u = charModel.userData;
+  const sw = Math.sin(charT * 1.3) * 0.05;
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
+  u.armL.rotation.x = -sw + Math.sin(charT * 1.1) * 0.03;
+  u.armR.rotation.x = sw * 0.4;
+  if (u.head) {
+    u.head.rotation.y = Math.sin(charT * 0.3) * 0.2;
+    u.head.rotation.x = 0;
+  }
+  const sel = hotbar[selected];
+  if (charItem !== sel) {
+    charItem = sel;
+    const old = charModel.userData.held;
+    if (old) { u.armR.remove(old); if (old.geometry) old.geometry.dispose(); }
+    let m;
+    if (sel < 100) m = makeHeldBlock(sel);
+    else if (ITEM_KIND[sel] === 'sword') m = makeHeldSword(sel);
+    else if (ITEM_KIND[sel] === 'food') m = makeHeldFood(sel);
+    else m = makeHeldTool(sel);
+    m.scale.setScalar(0.8);
+    m.position.set(0, -0.52, 0.1);
+    m.rotation.z = 0.35;
+    u.armR.add(m);
+    charModel.userData.held = m;
+  }
+  charRenderer.render(charScene, charCam);
+}
 
 let actx = null;
 function tone(freq, dur, type, vol, slide) {
@@ -2941,6 +3007,13 @@ function updateCamera(dt) {
   const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.62, player.pos.z);
   if (camDist === 0) {
     camera.position.copy(eye);
+    const mv = Math.hypot(player.vel.x, player.vel.z);
+    if (mv > 0.5 && player.onGround && !player.fly) {
+      player.bobT = (player.bobT || 0) + dt * mv * 1.7;
+      camera.position.y += Math.sin(player.bobT) * 0.035;
+      camera.position.x += Math.cos(player.bobT * 0.5) * 0.015 * Math.sin(player.yaw + Math.PI / 2);
+      camera.position.z += Math.cos(player.bobT * 0.5) * 0.015 * Math.cos(player.yaw + Math.PI / 2);
+    }
     camera.rotation.set(player.pitch, player.yaw, 0);
     return;
   }
@@ -3106,6 +3179,13 @@ function animate() {
 
   panorama = !locked && !gameStarted;
   if (panorama) panoramaCamera(dt); else updateCamera(dt);
+  if (!panorama && !player.dead) {
+    const tf = (sprint && Math.hypot(player.vel.x, player.vel.z) > 6.5) ? 80 : 75;
+    if (Math.abs(camera.fov - tf) > 0.05) {
+      camera.fov += (tf - camera.fov) * Math.min(1, dt * 5);
+      camera.updateProjectionMatrix();
+    }
+  }
   document.body.classList.toggle('panorama', panorama);
 
   playerModel.visible = viewMode !== 0 && !panorama;
@@ -3121,31 +3201,41 @@ function animate() {
     swingAnim = s;
   } else {
     heldGroup.rotation.x = 0.2;
-    heldGroup.position.y = -0.5;
+    heldGroup.position.y = -0.5 + Math.sin(player.walkT * 2) * Math.min(0.018, moving * 0.0035);
+    heldGroup.position.x = 0.55 + Math.cos(player.walkT) * Math.min(0.014, moving * 0.0028);
   }
   heldGroup.visible = viewMode === 0 && !panorama;
   const moving = Math.hypot(player.vel.x, player.vel.z);
-  player.walkT += moving * dt * 3;
   headYawOff += (lastYaw - player.yaw) * 0.7;
   lastYaw = player.yaw;
   headYawOff = Math.max(-0.55, Math.min(0.55, headYawOff));
   headYawOff *= 1 - Math.min(1, dt * 2.5);
   const pu = playerModel.userData;
-  const pswing = Math.sin(player.walkT) * Math.min(0.6, moving * 0.12);
-  const idle = Math.sin(gameTime * 1.6) * 0.045;
-  pu.legL.rotation.x = pswing; pu.legR.rotation.x = -pswing;
-  pu.armL.rotation.x = -pswing + idle;
-  pu.armR.rotation.x = pswing + swingAnim * 2.2;
+  player.walkT += moving * dt * 2.1;
+  const idle = Math.sin(gameTime * 1.4) * 0.04;
+  const tLeg = Math.sin(player.walkT) * Math.min(0.5, moving * 0.10);
+  const tArmL = -tLeg + idle;
+  const tArmR = tLeg + swingAnim * 2.2;
+  const k = Math.min(1, dt * 7);
+  pAnim.legL += (tLeg - pAnim.legL) * k;
+  pAnim.legR += (-tLeg - pAnim.legR) * k;
+  pAnim.armL += (tArmL - pAnim.armL) * k;
+  pAnim.armR += (tArmR - pAnim.armR) * k;
+  pAnim.lean += (Math.min(0.07, moving * 0.010) - pAnim.lean) * k;
+  pu.legL.rotation.x = pAnim.legL; pu.legR.rotation.x = pAnim.legR;
+  pu.armL.rotation.x = pAnim.armL;
+  pu.armR.rotation.x = pAnim.armR;
   pu.armL.rotation.z = 0.05 + idle * 0.8;
   pu.armR.rotation.z = -0.05 - idle * 0.8;
   if (pu.head) {
-    pu.head.rotation.x = Math.max(-1.1, Math.min(1.1, player.pitch * 0.85));
+    pAnim.headP += (Math.max(-1.1, Math.min(1.1, player.pitch * 0.85)) - pAnim.headP) * Math.min(1, dt * 6);
+    pu.head.rotation.x = pAnim.headP;
     pu.head.rotation.y = headYawOff;
   }
   playerModel.position.set(player.pos.x,
-    player.pos.y + Math.abs(Math.sin(player.walkT)) * Math.min(0.06, moving * 0.012),
+    player.pos.y + Math.abs(Math.sin(player.walkT)) * Math.min(0.05, moving * 0.009),
     player.pos.z);
-  playerModel.rotation.x = Math.min(0.09, moving * 0.013);
+  playerModel.rotation.x = pAnim.lean;
   playerModel.rotation.y = player.yaw;
 
   if (locked && !player.dead) {
@@ -3176,6 +3266,8 @@ function animate() {
     updateHp();
   }
 
+  if (invOpen) renderCharPreview(dt);
+
   renderer.render(scene, camera);
 }
 
@@ -3201,6 +3293,7 @@ function bootStep() {
     setTimeout(() => { document.getElementById('load').classList.add('hidden'); }, 350);
   }
 }
+initCharPreview();
 bootStep();
 animate();
 </script>
