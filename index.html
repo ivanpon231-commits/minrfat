@@ -60,6 +60,16 @@
   .fieldrow input:focus { border-color: #fff; }
   .rn { float: left; opacity: 0.7; padding: 0 6px 0 0; }
   .rn:hover { opacity: 1; }
+  body.panorama #crosshair, body.panorama #hotbar, body.panorama #hpwrap, body.panorama #hptext, body.panorama #info, body.panorama #mineprog { display: none !important; }
+  .crow { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 8px 12px; margin: 6px auto; max-width: 480px; text-align: left; }
+  .crow img { width: 36px; height: 36px; image-rendering: pixelated; }
+  .crow .cinfo { flex: 1; color: #fff; font-size: 13px; }
+  .crow .cneed { font-size: 11px; color: #bbb; margin-top: 2px; }
+  .crow .cneed .ok { color: #8ee05a; }
+  .crow .cneed .no { color: #ff8a80; }
+  .cbtn { font-size: 13px; padding: 7px 14px; cursor: pointer; background: #4a8f3c; color: #fff; border: none; border-radius: 4px; font-family: monospace; }
+  .cbtn:disabled { background: #555; cursor: default; }
+  .secTitle { font-size: 15px; margin: 12px 0 0; color: #fff; }
 </style>
 </head>
 <body>
@@ -84,7 +94,7 @@
     <button id="modeBtn" class="mcbtn">Режим: творческий</button>
     <button id="saveBtn" class="mcbtn">Сохранить мир</button>
     <button id="exitBtn" class="mcbtn">Сохранить и выйти</button>
-    <div class="mchint">WASD — движение · Пробел — прыжок · E — инвентарь · F5/V — вид от 3-го лица · ЛКМ — ломать · ПКМ — ставить · G — режим · Esc — меню</div>
+    <div class="mchint">WASD — движение · Пробел — прыжок · E — инвентарь · C — верстак · F5/V — вид от 3-го лица · ЛКМ — ломать/бить · ПКМ — ставить · G — режим · Esc — меню</div>
   </div>
 </div>
 
@@ -93,7 +103,19 @@
     <h1 style="font-size:22px">ИНВЕНТАРЬ</h1>
     <p id="invHint" style="color:#bbb;font-size:12px;margin:4px 0"></p>
     <div id="invGrid"></div>
+    <h2 class="secTitle">Оружие</h2>
+    <div id="wpnGrid" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px;margin:8px 0"></div>
+    <button id="invCraft" class="btn">Верстак (C)</button>
     <button id="invClose" class="btn">Закрыть (E)</button>
+  </div>
+</div>
+
+<div id="craft" class="overlay hidden">
+  <div class="panel">
+    <h1 style="font-size:22px">ВЕРСТАК</h1>
+    <p style="color:#bbb;font-size:12px;margin:4px 0">Крафти оружие из материалов, добытых в шахте. Руды — глубоко под землёй!</p>
+    <div id="craftList"></div>
+    <button id="craftClose" class="btn">Закрыть (C)</button>
   </div>
 </div>
 
@@ -207,6 +229,19 @@ const BLOCK_NAMES = { 1:'Трава', 2:'Земля', 3:'Камень', 4:'Де�
 const HARDNESS = { 1:0.45, 2:0.45, 3:1.4, 4:0.9, 5:0.15, 6:0.35, 7:0.8, 9:1.8, 10:2.2, 12:0.5, 13:0.2, 14:1.6, 15:0.3, 16:0.5, 17:0.5, 18:0.5, 19:0.2, 20:0.15, 21:0.9, 22:1.2, 23:1.2, 24:2.0, 25:2.6, 26:4.0, 27:0.6, 28:1.2 };
 const PLACEABLE = [1,2,3,4,5,6,7,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28];
 const hotbar = [1,2,3,4,7,5,6,12];
+
+const ITEM_NAMES = { 100:'Деревянный меч', 101:'Каменный меч', 102:'Железный меч', 103:'Алмазный меч' };
+const ITEM_DMG = { 100:5, 101:6, 102:7, 103:9 };
+const ITEM_COLORS = { 100:'#b08a54', 101:'#9a9a9a', 102:'#e8e8e8', 103:'#4adcd0' };
+const itemInv = { 100:0, 101:0, 102:0, 103:0 };
+const RECIPES = [
+  { out: 100, need: [[7, 2], [4, 1]] },
+  { out: 101, need: [[7, 2], [22, 2]] },
+  { out: 102, need: [[7, 1], [10, 2]] },
+  { out: 103, need: [[7, 1], [25, 2]] },
+];
+function haveCount(id) { return id >= 100 ? (itemInv[id] || 0) : (inv[id] || 0); }
+function canCraft(r) { return r.need.every(([id, n]) => haveCount(id) >= n); }
 
 let SEED = (Math.floor(Math.random() * 100000) + 1);
 
@@ -338,10 +373,12 @@ function pumpkinAt(x, z) {
   return biomeAt(x, z) === 'plains' && hash2(x * 11 + 5, z * 13 + 9) < 0.0025;
 }
 
+let atlasCanvas = null;
 function makeAtlas() {
   const T = 16;
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 32;
+  atlasCanvas = canvas;
   const g = canvas.getContext('2d');
   const TX = (t) => (t % 16) * T, TY = (t) => Math.floor(t / 16) * T;
   const P = (tile, x, y, c) => { g.fillStyle = c; g.fillRect(TX(tile) + x, TY(tile) + y, 1, 1); };
@@ -583,6 +620,51 @@ function tileUV(tile) {
   const col = tile % 16, row = Math.floor(tile / 16);
   return [(col * 16 + 0.5) / 256, (col * 16 + 15.5) / 256, 1 - (row * 16 + 15.5) / 32, 1 - (row * 16 + 0.5) / 32];
 }
+
+const iconCache = {};
+function blockIcon(id) {
+  if (iconCache[id]) return iconCache[id];
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 48;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const tiles = BLOCK_TILES[id];
+  const drawTile = (tile, m, dark) => {
+    const col = tile % 16, row = Math.floor(tile / 16);
+    g.save();
+    g.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    g.drawImage(atlasCanvas, col * 16, row * 16, 16, 16, 0, 0, 1, 1);
+    if (dark) { g.fillStyle = 'rgba(10,10,30,' + dark + ')'; g.fillRect(0, 0, 1, 1); }
+    g.restore();
+  };
+  const s = 15, h = 15, cx = 24, y0 = 7;
+  drawTile(tiles[0], [s, s / 2, -s, s / 2, cx, y0], 0);
+  drawTile(tiles[2], [s, -s / 2, 0, h, cx, y0 + s], 0.22);
+  drawTile(tiles[2], [s, s / 2, 0, h, cx - s, y0 + s / 2], 0.4);
+  iconCache[id] = c.toDataURL();
+  return iconCache[id];
+}
+function swordIcon(id) {
+  if (iconCache[id]) return iconCache[id];
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 48;
+  const g = c.getContext('2d');
+  g.fillStyle = ITEM_COLORS[id];
+  g.save();
+  g.translate(24, 24);
+  g.rotate(-Math.PI / 4);
+  g.fillRect(-3, -21, 6, 27);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(-3, -21, 2, 27);
+  g.fillStyle = '#5a4a32';
+  g.fillRect(-8, 6, 16, 4);
+  g.fillStyle = '#3e3020';
+  g.fillRect(-2, 10, 4, 11);
+  g.restore();
+  iconCache[id] = c.toDataURL();
+  return iconCache[id];
+}
+function iconOf(id) { return id >= 100 ? swordIcon(id) : blockIcon(id); }
 
 const chunks = new Map();
 const edits = new Map();
@@ -927,6 +1009,64 @@ applySettings();
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+let heldGroup = new THREE.Group();
+heldGroup.position.set(0.55, -0.5, -0.9);
+heldGroup.rotation.set(0.2, -0.4, 0);
+camera.add(heldGroup);
+let heldMesh = null;
+let swingT = 0;
+function makeHeldBlock(id) {
+  const size = 0.34;
+  const pos = [], uv = [], col = [], ind = [];
+  for (let f = 0; f < 6; f++) {
+    const face = FACES[f];
+    const tiles = BLOCK_TILES[id];
+    const tile = f === 3 ? tiles[0] : f === 2 ? tiles[1] : tiles[2];
+    const uvr = tileUV(tile);
+    const shade = FACE_SHADE[f];
+    const base = pos.length / 3;
+    for (let c = 0; c < 4; c++) {
+      const cr = face.corners[c];
+      pos.push((cr[0] - 0.5) * size, (cr[1] - 0.5) * size, (cr[2] - 0.5) * size);
+      uv.push(FACE_UV[c][0] ? uvr[1] : uvr[0], FACE_UV[c][1] ? uvr[3] : uvr[2]);
+      col.push(shade, shade, shade);
+    }
+    ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(ind);
+  return new THREE.Mesh(geo, chunkMaterial);
+}
+function makeHeldSword(id) {
+  const mat = new THREE.MeshLambertMaterial({ color: ITEM_COLORS[id] });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x4a3a26 });
+  const g = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), mat);
+  blade.position.y = 0.38; g.add(blade);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.06), mat);
+  tip.position.set(0.035, 0.7, 0); tip.rotation.z = -0.7; g.add(tip);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.07), dark);
+  guard.position.y = 0.09; g.add(guard);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), dark);
+  handle.position.y = -0.03; g.add(handle);
+  g.rotation.z = 0.5;
+  return g;
+}
+function updateHeld() {
+  if (heldMesh) {
+    heldGroup.remove(heldMesh);
+    if (heldMesh.geometry) heldMesh.geometry.dispose();
+    heldMesh = null;
+  }
+  const sel = hotbar[selected];
+  heldMesh = sel >= 100 ? makeHeldSword(sel) : makeHeldBlock(sel);
+  heldGroup.add(heldMesh);
+}
 
 atlasTex = makeAtlas();
 chunkMaterial = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
@@ -1110,6 +1250,10 @@ function dirtBackground() {
   g.fillRect(0, 0, 32, 32);
   const url = 'url(' + c.toDataURL() + ')';
   document.querySelectorAll('.overlay').forEach((el) => {
+    if (el.id === 'menu') {
+      el.style.background = 'linear-gradient(rgba(0,0,0,0.18), rgba(0,0,0,0.55))';
+      return;
+    }
     el.style.background = url + ' repeat';
     el.style.backgroundSize = '96px 96px';
     el.style.imageRendering = 'pixelated';
@@ -1196,6 +1340,7 @@ const invEl = document.getElementById('inv');
 const deathEl = document.getElementById('death');
 const settingsEl = document.getElementById('settings');
 const savesEl = document.getElementById('saves');
+const craftEl = document.getElementById('craft');
 let settingsOpen = false;
 
 const DIST_OPTS = [2, 3, 4, 5, 6, 7, 8];
@@ -1320,6 +1465,10 @@ document.addEventListener('keydown', (e) => {
     if (invOpen) closeInv();
     else if (locked) openInv();
   }
+  if (e.code === 'KeyC') {
+    if (craftOpen) closeCraft();
+    else if (locked) openCraft();
+  }
   if (/^Digit[1-8]$/.test(e.code)) selectSlot(parseInt(e.code.slice(5)) - 1);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1336,8 +1485,8 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('mousedown', (e) => {
   if (!locked) return;
-  if (e.button === 0) mouse0 = true;
-  if (e.button === 2) placeBlock();
+  if (e.button === 0) { mouse0 = true; swingT = 0.25; }
+  if (e.button === 2) { swingT = 0.25; placeBlock(); }
 });
 document.addEventListener('mouseup', (e) => {
   if (e.button === 0) { mouse0 = false; mining.x = null; }
@@ -1349,6 +1498,7 @@ document.addEventListener('pointerlockchange', () => {
     document.getElementById('playBtn').textContent = 'Вернуться в игру';
     menuEl.classList.add('hidden');
     invEl.classList.add('hidden');
+    craftEl.classList.add('hidden');
     deathEl.classList.add('hidden');
     settingsEl.classList.add('hidden');
     savesEl.classList.add('hidden');
@@ -1356,50 +1506,75 @@ document.addEventListener('pointerlockchange', () => {
   } else if (invOpen) {
     menuEl.classList.add('hidden');
     invEl.classList.remove('hidden');
+  } else if (craftOpen) {
+    menuEl.classList.add('hidden');
+    craftEl.classList.remove('hidden');
   } else if (!player.dead && !settingsOpen) {
     menuEl.classList.toggle('trans', gameStarted);
     randomSplash();
     menuEl.classList.remove('hidden');
   }
+  document.body.classList.toggle('panorama', !locked && !gameStarted);
 });
 
 invEl.classList.add('trans');
 deathEl.classList.add('trans');
+craftEl.classList.add('trans');
 
 let selected = 0;
 const hotbarEl = document.getElementById('hotbar');
 function renderHotbar() {
   hotbarEl.innerHTML = '';
   hotbar.forEach((b, i) => {
+    const isItem = b >= 100;
+    const nm = isItem ? ITEM_NAMES[b] : BLOCK_NAMES[b];
+    const colr = isItem ? ITEM_COLORS[b] : BLOCK_COLORS[b];
+    const cnt = player.mode === 'survival' ? '<span class="cnt">' + (isItem ? (itemInv[b] || 0) : (inv[b] || 0)) + '</span>' : '';
     const d = document.createElement('div');
     d.className = 'slot' + (i === selected ? ' sel' : '');
-    const cnt = player.mode === 'survival' ? '<span class="cnt">' + (inv[b] || 0) + '</span>' : '';
     d.innerHTML = '<span class="num">' + (i + 1) + '</span>' +
-      '<span class="swatch" style="background:' + BLOCK_COLORS[b] + '"></span>' +
-      '<span>' + BLOCK_NAMES[b] + '</span>' + cnt;
+      '<span class="swatch" style="background-color:' + colr + ';background-image:url(' + iconOf(b) + ');background-size:contain;background-repeat:no-repeat;background-position:center"></span>' +
+      '<span>' + nm + '</span>' + cnt;
     hotbarEl.appendChild(d);
   });
+  updateHeld();
 }
 function selectSlot(i) { selected = i; renderHotbar(); }
 
 let invOpen = false;
 const invGridEl = document.getElementById('invGrid');
+const wpnGridEl = document.getElementById('wpnGrid');
 function renderInv() {
   invGridEl.innerHTML = '';
   document.getElementById('invHint').textContent = player.mode === 'creative'
-    ? 'Кликните блок — он встанет в выбранный слот хотбара (слот ' + (selected + 1) + ')'
-    : 'Кликните блок — он встанет в слот ' + (selected + 1) + '. Количество растёт, когда вы добываете блоки.';
+    ? 'Кликните блок или оружие — оно встанет в выбранный слот хотбара (слот ' + (selected + 1) + ')'
+    : 'Кликните блок или оружие — оно встанет в слот ' + (selected + 1) + '. Количество растёт, когда вы добываете блоки.';
   PLACEABLE.forEach((id) => {
     const d = document.createElement('div');
     d.className = 'icell';
     const cnt = player.mode === 'survival' ? '<span class="cnt">' + (inv[id] || 0) + '</span>' : '';
-    d.innerHTML = '<span class="swatch" style="background:' + BLOCK_COLORS[id] + '"></span>' +
+    d.innerHTML = '<span class="swatch" style="background-color:' + BLOCK_COLORS[id] + ';background-image:url(' + blockIcon(id) + ');background-size:contain;background-repeat:no-repeat;background-position:center"></span>' +
       '<span>' + BLOCK_NAMES[id] + '</span>' + cnt;
     d.addEventListener('click', () => {
       hotbar[selected] = id;
       renderHotbar();
     });
     invGridEl.appendChild(d);
+  });
+  wpnGridEl.innerHTML = '';
+  RECIPES.forEach((r) => {
+    const id = r.out;
+    const cnt = player.mode === 'survival' ? '<span class="cnt">' + (itemInv[id] || 0) + '</span>' : '';
+    const d = document.createElement('div');
+    d.className = 'icell';
+    d.innerHTML = '<span class="swatch" style="background-color:' + ITEM_COLORS[id] + ';background-image:url(' + swordIcon(id) + ');background-size:contain;background-repeat:no-repeat;background-position:center"></span>' +
+      '<span>' + ITEM_NAMES[id] + '</span>' + cnt;
+    d.addEventListener('click', () => {
+      if (player.mode === 'survival' && !(itemInv[id] > 0)) return;
+      hotbar[selected] = id;
+      renderHotbar();
+    });
+    wpnGridEl.appendChild(d);
   });
 }
 function openInv() {
@@ -1414,6 +1589,52 @@ function closeInv() {
   canvas.requestPointerLock();
 }
 document.getElementById('invClose').addEventListener('click', closeInv);
+document.getElementById('invCraft').addEventListener('click', () => { closeInv(); openCraft(); });
+
+let craftOpen = false;
+const craftListEl = document.getElementById('craftList');
+function renderCraft() {
+  craftListEl.innerHTML = '';
+  RECIPES.forEach((r) => {
+    const row = document.createElement('div');
+    row.className = 'crow';
+    const needTxt = r.need.map(([id, n]) => {
+      const have = haveCount(id);
+      const nm = BLOCK_NAMES[id];
+      return '<span class="' + (have >= n ? 'ok' : 'no') + '">' + nm + ' ' + have + '/' + n + '</span>';
+    }).join(' · ');
+    row.innerHTML = '<img src="' + swordIcon(r.out) + '">' +
+      '<div class="cinfo"><b>' + ITEM_NAMES[r.out] + '</b><div class="cneed">' + needTxt + ' · урон ' + ITEM_DMG[r.out] + '</div></div>';
+    const btn = document.createElement('button');
+    btn.className = 'cbtn';
+    btn.textContent = 'Создать';
+    btn.disabled = !canCraft(r);
+    btn.addEventListener('click', () => {
+      if (!canCraft(r)) return;
+      r.need.forEach(([id, n]) => { inv[id] = (inv[id] || 0) - n; });
+      itemInv[r.out] = (itemInv[r.out] || 0) + 1;
+      renderCraft();
+      renderHotbar();
+      if (invOpen) renderInv();
+      tone(320, 0.15, 'triangle', 0.14, 120);
+      showToast('Создано: ' + ITEM_NAMES[r.out] + '!');
+    });
+    row.appendChild(btn);
+    craftListEl.appendChild(row);
+  });
+}
+function openCraft() {
+  craftOpen = true;
+  renderCraft();
+  craftEl.classList.remove('hidden');
+  if (locked) document.exitPointerLock();
+}
+function closeCraft() {
+  craftOpen = false;
+  craftEl.classList.add('hidden');
+  canvas.requestPointerLock();
+}
+document.getElementById('craftClose').addEventListener('click', closeCraft);
 
 function toggleMode() {
   player.mode = player.mode === 'creative' ? 'survival' : 'creative';
@@ -1437,7 +1658,7 @@ function updateHp() {
 }
 
 function takeDamage(d) {
-  if (player.mode === 'creative' || player.dead || d <= 0) return;
+  if (player.mode === 'creative' || player.dead || d <= 0 || panorama) return;
   player.hp -= d;
   player.lastDamage = gameTime;
   const flash = document.getElementById('flash');
@@ -1448,7 +1669,9 @@ function takeDamage(d) {
     player.hp = 0;
     player.dead = true;
     invOpen = false;
+    craftOpen = false;
     invEl.classList.add('hidden');
+    craftEl.classList.add('hidden');
     document.exitPointerLock();
     deathEl.classList.remove('hidden');
     menuEl.classList.add('hidden');
@@ -1617,26 +1840,44 @@ function makeQuadrupedMesh(type) {
       g.fillStyle = '#c8a890'; g.fillRect(6, 12, 4, 1); g.fillRect(5, 11, 1, 1); g.fillRect(10, 11, 1, 1);
     }
   }) });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 1.0), matBody);
-  body.position.y = 0.62; group.add(body);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.4), [matHeadSide, matHeadSide, matHeadSide, matHeadSide, matFace, matHeadSide]);
-  head.position.set(0, 0.78, 0.62); group.add(head);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 1.05), matBody);
+  body.position.y = 0.6; group.add(body);
   if (!pig) {
-    const matWoolTop = new THREE.MeshLambertMaterial({ map: sk('#ffffff', '#f0f0f0', '#ffffff') });
-    const woolTop = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.3, 0.7), matWoolTop);
-    woolTop.position.set(0, 0.98, 0.05); group.add(woolTop);
+    const matWool = new THREE.MeshLambertMaterial({ map: sk('#ffffff', '#f0f0f0', '#ffffff') });
+    const woolMid = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.36, 1.0), matWool);
+    woolMid.position.set(0, 0.72, 0); group.add(woolMid);
+    const woolTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.3, 0.7), matWool);
+    woolTop.position.set(0, 0.98, -0.05); group.add(woolTop);
   }
+  const headG = new THREE.Group();
+  headG.position.set(0, 0.82, 0.55);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.4), [matHeadSide, matHeadSide, matHeadSide, matHeadSide, matFace, matHeadSide]);
+  headG.add(head);
+  const matEar = new THREE.MeshLambertMaterial({ map: pig ? sk('#e09090', '#d08080', '#f0a0a0') : sk('#e8dcc8', '#d8ccb8', '#f4ecdc') });
+  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.05), matEar);
+  earL.position.set(-0.16, 0.26, -0.04); earL.rotation.z = 0.35; headG.add(earL);
+  const earR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.05), matEar);
+  earR.position.set(0.16, 0.26, -0.04); earR.rotation.z = -0.35; headG.add(earR);
+  if (pig) {
+    const matSnout = new THREE.MeshLambertMaterial({ color: 0xe07878 });
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.08), matSnout);
+    snout.position.set(0, -0.06, 0.24); headG.add(snout);
+  }
+  const matTail = new THREE.MeshLambertMaterial({ map: pig ? sk('#e09090', '#d08080', '#f0a0a0') : sk('#ffffff', '#f0f0f0', '#ffffff') });
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.26), matTail);
+  tail.position.set(0, 0.68, -0.62); tail.rotation.x = 0.5; group.add(tail);
+  group.add(headG);
   function leg(x, z) {
-    const geo = new THREE.BoxGeometry(0.18, 0.38, 0.18);
+    const geo = new THREE.BoxGeometry(0.16, 0.38, 0.16);
     geo.translate(0, -0.19, 0);
     const m = new THREE.Mesh(geo, matLeg);
     m.position.set(x, 0.36, z);
     group.add(m);
     return m;
   }
-  const legs = [leg(-0.22, -0.32), leg(0.22, -0.32), leg(-0.22, 0.32), leg(0.22, 0.32)];
-  const mats = [matBody, matLeg, matHeadSide, matFace];
-  group.userData = { legs, mats };
+  const legs = [leg(-0.2, -0.32), leg(0.2, -0.32), leg(-0.2, 0.32), leg(0.2, 0.32)];
+  const mats = [matBody, matLeg, matHeadSide, matFace, matEar];
+  group.userData = { legs, mats, headG, tail };
   return group;
 }
 
@@ -1810,6 +2051,8 @@ function updateAnimals(dt, dayFactor) {
     const swing = Math.sin(an.walk) * 0.5;
     u.legs[0].rotation.x = swing; u.legs[1].rotation.x = -swing;
     u.legs[2].rotation.x = -swing; u.legs[3].rotation.x = swing;
+    if (u.headG) u.headG.rotation.x = Math.sin(an.walk * 0.5) * 0.05;
+    if (u.tail) u.tail.rotation.x = 0.5 + Math.sin(an.walk * 0.8) * 0.25;
     u.mats.forEach((m) => {
       m.emissive.setHex(an.hurtT > 0 ? 0x881111 : 0x000000);
     });
@@ -1946,7 +2189,9 @@ let attackCd = 0;
 const mineProgEl = document.getElementById('mineprog');
 
 function hitMob(mob, kind) {
-  mob.hp -= 3;
+  const sel = hotbar[selected];
+  const dmg = sel >= 100 ? (ITEM_DMG[sel] || 3) : 3;
+  mob.hp -= dmg;
   mob.hurtT = 0.3;
   const d = Math.hypot(mob.pos.x - player.pos.x, mob.pos.z - player.pos.z) || 1;
   mob.vel.x += (mob.pos.x - player.pos.x) / d * 6;
@@ -2031,6 +2276,7 @@ function breakBlock(x, y, z) {
 }
 
 function placeBlock() {
+  if (hotbar[selected] >= 100) { swingT = 0.25; return; }
   const hit = raycastFromCamera(5);
   if (!hit) return;
   const bx = hit.x + hit.nx, by = hit.y + hit.ny, bz = hit.z + hit.nz;
@@ -2066,6 +2312,7 @@ function saveWorld(manual) {
       saved: Date.now(),
       name: worldName,
       inv,
+      itemInv,
       hotbar,
       player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
       edits: ed,
@@ -2084,7 +2331,8 @@ function loadWorld() {
     player.hp = s.hp || 20;
     worldName = s.name || ('Мир ' + (activeSlot + 1));
     Object.assign(inv, s.inv || {});
-    if (Array.isArray(s.hotbar)) for (let i = 0; i < 8; i++) if (PLACEABLE.includes(s.hotbar[i])) hotbar[i] = s.hotbar[i];
+    Object.assign(itemInv, s.itemInv || {});
+    if (Array.isArray(s.hotbar)) for (let i = 0; i < 8; i++) if (PLACEABLE.includes(s.hotbar[i]) || ITEM_NAMES[s.hotbar[i]]) hotbar[i] = s.hotbar[i];
     player.pos.set(s.player.x, s.player.y, s.player.z);
     player.yaw = s.player.yaw; player.pitch = s.player.pitch;
     player.fly = !!s.player.fly && player.mode === 'creative';
@@ -2132,6 +2380,7 @@ function newWorld(opts) {
   player.vel.set(0, 0, 0);
   player.hp = 20; player.dead = false; player.air = 10;
   Object.keys(inv).forEach((k) => { inv[k] = 0; });
+  Object.keys(itemInv).forEach((k) => { itemInv[k] = 0; });
   saveWorld();
   suppressSave = false;
   renderHotbar();
@@ -2160,6 +2409,8 @@ function newWorld(opts) {
         inv[7] = (inv[7] || 0) + 16;
         inv[4] = (inv[4] || 0) + 4;
         inv[13] = (inv[13] || 0) + 4;
+        itemInv[100] = (itemInv[100] || 0) + 1;
+        hotbar[7] = 100;
         renderHotbar();
       }
       for (let k = 0; k < 12; k++) spawnAnimal();
@@ -2242,6 +2493,9 @@ let lastTime = performance.now();
 let fps = 0, frames = 0, fpsTime = 0;
 const infoEl = document.getElementById('info');
 const tintEl = document.getElementById('tint');
+let panorama = true;
+let panoramaAngle = 0.6;
+document.body.classList.add('panorama');
 
 const viewDir = new THREE.Vector3();
 function updateCamera() {
@@ -2256,6 +2510,13 @@ function updateCamera() {
     camera.position.copy(eye);
   }
   camera.rotation.set(player.pitch, player.yaw, 0);
+}
+function panoramaCamera(dt) {
+  panoramaAngle += dt * 0.05;
+  const cx = player.pos.x, cz = player.pos.z, cy = player.pos.y;
+  const r = 13;
+  camera.position.set(cx + Math.cos(panoramaAngle) * r, cy + 7, cz + Math.sin(panoramaAngle) * r);
+  camera.lookAt(cx, cy + 2, cz);
 }
 
 let lastFrameT = 0;
@@ -2371,11 +2632,26 @@ function animate() {
   updateZombies(dt, dayFactor);
   updateAnimals(dt, dayFactor);
 
-  updateCamera();
+  panorama = !locked && !gameStarted;
+  if (panorama) panoramaCamera(dt); else updateCamera();
+  document.body.classList.toggle('panorama', panorama);
 
   playerModel.position.set(player.pos.x, player.pos.y, player.pos.z);
   playerModel.rotation.y = player.yaw;
-  playerModel.visible = thirdPerson;
+  playerModel.visible = thirdPerson && !panorama;
+
+  if (mouse0 && locked && !player.dead && swingT <= 0) swingT = 0.25;
+  if (swingT > 0) {
+    swingT -= dt;
+    const t = 1 - Math.max(0, swingT) / 0.25;
+    const s = Math.sin(t * Math.PI);
+    heldGroup.rotation.x = 0.2 - s * 1.1;
+    heldGroup.position.y = -0.5 - s * 0.15;
+  } else {
+    heldGroup.rotation.x = 0.2;
+    heldGroup.position.y = -0.5;
+  }
+  heldGroup.visible = !panorama && !thirdPerson;
   const moving = Math.hypot(player.vel.x, player.vel.z);
   player.walkT += moving * dt * 3;
   const pu = playerModel.userData;
