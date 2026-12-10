@@ -1,11 +1,337 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><meta charset="utf-8"><title>Minrfat - Minecraft</title></head>
-<body style="background:#000;color:#fff;font-family:monospace;text-align:center;padding-top:40px">Загрузка...
+<head><meta charset="utf-8"><title>Minrfat — Minecraft</title></head>
+<body style="background:#000;color:#fff;font-family:monospace;text-align:center;padding-top:40px;font-size:14px;overflow-wrap:break-word">Загрузка...
 <script>
 (function(){
-if (typeof DecompressionStream === 'undefined') { document.body.textContent = 'Обновите браузер (нужен свежий Chrome, Edge или Firefox).'; return; }
-const B64 = `
+function fail(m) { document.body.innerHTML = '<div style="max-width:640px;margin:0 auto">' + m + '</div>'; }
+try {
+var EXPECT = 68796, RAW = 199288;
+var FPH = "0wi0lpn1pw0xlk1wv838f1n89j6y0vtia4w0plrnzs1xcurtz13np7wc0m0k9ff1b076ss16x1bis0xx8khe02mo3y10awwyqi0qg90nr16kkpyi1u8k6ia1m8vtru1m05xxo0hegb4g0yh6ieq1inolqh1lbwbbj139brbb0326qjh1se70q109oy9370fxmj6b076yaur0nv15yi021hymn14stsu01wgcb240sqzy7100owoq607oy2dv15i7txu0itjuts0v2ecfk0z1emp70tlplzr1c3no1u122unmz0ldteyk1ou5zbo0cyqgzz02jfek80yanm6m02e9qhz1v0ot7b0evpvw90del9vf0uowv3a1tdq8na0acwzsv1juwqc818yid2018qsawx193jjmt03jjhz81ttulsw0s49tca1nccr6n0la6wy71k04rk00sq5rez1mta38n0ikw2mx02qmbhk0651mb51jicupr0l0xhu00d0jrkx0l4r65y0dv1cfe18j5w750125p9b04ru0hu0ru4akk07otjyi10mw2h7102lbzy1r9myze1hemwc01c40hk31ryamw205klnk41tuwu9z0qezd6i0r7wyve09i0m330reygnq0phxw7c1kk8hle1ep3yhk1lvlh0a0x37yuh1rdj06d120opo206xsaai01oaixc1wewmns0tq1jk0123pnmb17g45y80hlsvao175ih1l16usg2r0h70y1d15alnk9178mvoa0sgea850h58sbn14a7dk81c7hs7e0i4cl1908pu8li1adsozh1r50ypd0xbc1rk01wlwub1x87hg90qctwz90tlqr7k0572uw700p7nwh1g7x1ro06ixny4037mx6x0cgirer1vcg3xe0cbufln1aju42z1yl0a131xdfb1z1erh3ti12wcgiw0nbg7pm0w6f1770iic1o00tn5lcx00xkn8u035ptpo0zw8gux0saswnd1h98ytz10nbi2f18906iu0jsk98x1gf71rb0dyukny1np4xfl1rgrk8n15el7yv0pvnrf7087hinx1tefm5e0ye3qjj15uf1qu0jj2ow9139edu71rodsdk0475cn61itvgia1ykoco71rmtsgc1amropg0vryesn0iy9cl1177z87e0b1xxt90zpgkc81o3mixg0v6p1sp0w20gwx1hydmtq00k272i1vikqc5150lmjc00wuqcc0tifwfz1uaye2c1y5xa4o199p30j11mi3620cz8hc60gos2gn0ukm6vf03y0gci0pgu83n0vvzb9n01d7py00lmbel60gu4ejd0mck24r0wahgnl00tpkpc02l4dt51jtmkzb0cf3enr12vscka1ntpwtm1mm5xru14t13ay04b6at516pn1dt1l0z0q90tixf2i1mulfxa05vb16o0o78pg30ab58ou1ntm8ih0tc0tfo0e3399k14n69c60qu9xcu0s6qbn80ixnmkc1fu03bz0ub0mw30dszfrt08o59f50ze8my30o3ttoz053ez5y0s1gls80f3njyq0s56j2z0h1d6or0fpacg00jxys1a040gloq1g238q5040c9s51ceg46o0669dt01iz4e2d1ev6xhd042nxfk1szw52c1g31jug14i0hl10mt9etu1gepp8i0pwhxoa1maaxs414iw6ma1yn917o0t8rbu70if4hr11nxjh4i1t873gp1u8jva51wpmr871oztwsf08exh5w174jf2v0p5vbxd0a7yu5i1bnm2ns1itjflq0g5w0x90g3vvk91g4as0s01hehsx05jzy710k0az6405ld7dm1q5p8v11rw5ezu16hr23a1b9qgzz1smwioc0vvskpq1mdhd330hfcqwq014l5k9107mi5a1v6wsd2198wbgo126qkfj0h1wtp3074938r0nldc3r1s7e57h1vxer0k0w0fp251svp62z0ivc1b60oxu6xh16qyheh1d2yy481awal6g0szojgm17m75kj1jktobf13qpv2k0gqqqjr1eibzam1mzj6m61blpteb1kjw3vz17fi2cv1au571b0luktnl1fiuwjp1t2axi61uk1pd80rjo82l16ohpnt1gp7u2604lesnf13zow1j14ffhni1utdt221t47n9o0mar9p01nhg6oz1q4oxwq0hlkouk17i4bjn0uhcz4o1tz5gmo1547na71cgxzj01ttsgap0z9m9761p8xu8515yh1290f8m0gc0prp6jr0812bh81bcbv6f1a9lkcy05yz3be1y8k3do1aqmvi5176omz30rih3mp0pelgfj0nwiw3f1rahja708eaq0p0gmz2qo180tskc0kzy8mu0rrcsn80fp0qpu19qbg2f0xuesgx0mo45qw1j3hixf02cl9fy0unqwme0lacii506hk6u51hgl3ra1llk1m60ia4bdd0rxyt4701dt0k912cbz3u1cre9f91fgohip097azul1olg5j31j9r6c91bwbrwm16m3h8d1uidvbi13ttpy80g7jm5q0uwbbix0ihqlur0h86hp51rxk49u0partgg15t6pwh1cmrky40zv22np1qk39jm1s3iao402enyms1wzb6hw0gzrhym19s0ji21h87vxh13dgtqp1q9fncn0neyk930kwt1651bhoa70190clqx15aoqol10iydtg063tx7n09m5fzr125jzhj0pmt7rj1mrqawu0o1p5m61s347ft0oand1c0ox0jhm0lpsp5z03oyfq01mxarmb06di54r1scuovq1t7oxjh1qic3170wler9w10q07d90dx8iqb16wc9sx0sm0b0y1om94cn1h3g0my0zbo1yg1trs93v02ovcn10ub97k61t2kud60xi7ql411mmcwl0yi5vgx11fgqj70t5dx2k1fzpoxj0dlelxl088u76d19ta92v0839tdd0d41mpt1yu92df14isl561pus4zj1fk9u4j14ncbg81rlvyx71r9er2x0q7hyq11xwglgh007emhe0g5og0z1m92z7s1uvvb9o0ujejx81sw389v0fhpn3m1hvfw3g0cw1m120v935dp0tfn2770z57v721wqh3480egteta1gh5tro1lxv7o31c8057w00selah035eh2y03b0veb0w99wib0yc4i78062tx4314c18q519y7knw1cleqwn1cpvcxp1b0hwau0i8s8va1jm4hto12nrvrs1c4opsf12caffi05iyhqu032sdi708tlnh61ros51m0s74m750dt9f5r1xrykph06sxrtd1fo1qg71t7l2ug1epo90r16xq4i51rj1ssl0t1qwrv1nv2n7u1t5d77b01e5xk806ikwly1r0x1d608r3n850p05p1t1ig8hdw00erjnn1moe5lk0x966uq0uhe1aj1lxrcvw1a6zx991ajnrm511yqzet1k0gulx0b4x6h61ibu9ud062z6dp1dygfvg0f5dopt13nnonz0ym6l5o1xht4ol0ivmi1v0i4tf9t1tti4hc0z8mbld0zoqbpp0vuixfn0tjk9w80q3vlfn0fn9jna1ga4s6v02ecxyo08wy91j01a9qx00umk3wg01e86rq1qouhck0309jt812uw6op0kit5ve18ljyaa1mmy7fe1empazv0asci6a1dvcchj1m2e1b80kqnfc0023mcf81bef61i0ndbvhe1pfqtwq1yg58fu0k8snxz15f491g1pdby6713w0uyo0asmfr60lla0jf0fypnfd1tbut0q0zcygef01k53ee0ubk22714hycf619i6xbe0udrojz1isj70p1demi0617hghvv1kizhbc15j4l681kedhat0tgplyr0dztyx70lu6ca51eyuirv00gabtg0ozkvnn1krgzii1a1h4l302kycup1x4drnc0uzrt6f1vxjv3h0hxksa50nxpxz61jyi4bo0fahg5w13qs75z1486a5j12ksiu90fuhdb10hzgvzv19gm0mn147u05h0agddb81xm6jk60c1n3yf05qvj1b0i45qsv068g3rk01ktyvn106xpak0eauch216xwq4o1rxtaly1sh1k660ltfjw3043ei770w4uyhz0kxh3w00qs3uvc0nnf31e1lkn4e31cvf0mh07ugog00afwl600b2ed2o1nxax3z1e4iyrr1jrp3vo0wggz7c1nkegqa1g8dvfi0v6v21d08o8l0r00o7i4r00veuol049duba1t6qlr0068j7at1la8nq719xp04l1jsedhk1bdxa9d0j2xsql0oe7rws1n48ah2135t4lb1h4y94c0cu8otw0l1jjbz1hp77xj0quczxi0akbkgs01megmr1lglyhi1x94n5p1t4osc114u2y8l127zopc0a0wr0k1tkots80lmb91r10t9kr41odh7qq01en2n50diwx8u0ydt962144618x1ytk92k17stoi70qfwenz1fp4ups0532wte0umxs13161skio16pqpg01nt0bx61kauubu1ehlp8z17hact61hj281c11hh5c80i0f2yy1ehcw4g1awoh0k1cjfs100wnfdnr02km4sv02coqwn1dh5fsu1k03st709327ar1oy71a90d4wnba1kaq2tw14qfzei1dfm3ww06142jr1quqqtn1epohwu0z5io49026njtp1t5sa4o1urlvmg1fhg3vx1e0aom315xhkwe1tyywja1dq9r9z0fndz2s0gaxxlb1ajn9j81xgjrtj0s6n8nh1pd7j4n1q7164g09grin91mfivt01wqov5d1jo10q00badp6e0hynrea1sdrgxa1ql48k40pkfzsx1ajojwo0s2rmun054a1jd0i84lx31sxc3xo1q2znaj11s797z08prjrq0kolv3g10a9tmb0xlzuvr0glupx10yvy14i0m4txy50sfd72j0oq3n4y1lwugxo1l584ik0mere1n19zidtx01350kq1q4g1d90d74wg10ktwmf51xoi82c1az63jh1skc1t20gt8ivc07v4w1w075vpar02215ch1ggl2rt1b4242h0pdt19q0b3ip770jfvde610lcobg1sh71y30wgl9jg0e9mti81ab6z0u0zuqlwf00jhiil1727wu31757e6x0ul206q0kxfpab1fe3wgm16hda9n1fy0if810060kw0yokmzj1oqqjba1imygmx1tr4xqv0emd1zd11uho2v0q7x7r2178txui11ib0se13x37ve1t4gvpw0v65edx0tdf8w80lk0wad0teid0o1eow6r5";
+'use strict';
+var B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+var B64T = new Int16Array(128).fill(-1);
+for (var _i = 0; _i < 64; _i++) B64T[B64_CHARS.charCodeAt(_i)] = _i;
+
+function b64ToBytes(s) {
+  var n = s.length;
+  var out = new Uint8Array(Math.floor(n * 3 / 4) + 4);
+  var acc = 0, nbits = 0, o = 0;
+  for (var i = 0; i < n; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 61) break;
+    if (c > 127) return null;
+    var v = B64T[c];
+    if (v < 0) return null;
+    acc = ((acc << 6) | v) >>> 0;
+    nbits += 6;
+    if (nbits >= 8) { nbits -= 8; out[o++] = (acc >>> nbits) & 0xFF; }
+  }
+  return out.subarray(0, o);
+}
+
+function makeCrc32() {
+  var t = new Uint32Array(256);
+  for (var n = 0; n < 256; n++) {
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return function (buf, from, to) {
+    var c = 0xFFFFFFFF;
+    for (var i = from; i < to; i++) c = t[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  };
+}
+var CRC32 = makeCrc32();
+
+var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var CL_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+var FP_CHUNK = 256;
+
+function buildHuff(lengths) {
+  var maxLen = 0, i;
+  for (i = 0; i < lengths.length; i++) if (lengths[i] > maxLen) maxLen = lengths[i];
+  var count = new Array(maxLen + 1);
+  for (i = 0; i <= maxLen; i++) count[i] = 0;
+  for (i = 0; i < lengths.length; i++) if (lengths[i]) count[lengths[i]]++;
+  var syms = [];
+  for (i = 0; i < lengths.length; i++) if (lengths[i]) syms.push(i);
+  syms.sort(function (a, b) { return lengths[a] - lengths[b] || a - b; });
+  var firstCode = new Array(maxLen + 1), firstIdx = new Array(maxLen + 1);
+  var code = 0, idx = 0;
+  firstCode[0] = 0; firstIdx[0] = 0;
+  for (var l = 1; l <= maxLen; l++) {
+    code = (code + count[l - 1]) << 1;
+    firstCode[l] = code;
+    firstIdx[l] = idx;
+    idx += count[l];
+  }
+  return { count: count, firstCode: firstCode, firstIdx: firstIdx, syms: syms, maxLen: maxLen };
+}
+
+var FIXED = null;
+function buildFixed() {
+  var l = new Array(288), i;
+  for (i = 0; i < 144; i++) l[i] = 8;
+  for (; i < 256; i++) l[i] = 9;
+  for (; i < 280; i++) l[i] = 7;
+  for (; i < 288; i++) l[i] = 8;
+  var d = new Array(30);
+  for (i = 0; i < 30; i++) d[i] = 5;
+  FIXED = [buildHuff(l), buildHuff(d)];
+}
+
+function mkState(bytes, outCap) {
+  return {
+    bytes: bytes, pos: 0, buf: 0, blen: 0,
+    out: new Uint8Array(outCap), outLen: 0,
+    lit: null, dist: null, inSyms: false, finalFlag: false,
+    track: null, snaps: null, snapDist: 0, lastSnapPos: -1000000,
+    win: new Int32Array(16), winI: 0, badCount: 0,
+    stopOnGarbage: false, garbageOut: -1, over: false,
+    fp: null, nextFp: 0
+  };
+}
+
+function run(st) {
+  var bytes = st.bytes;
+  function getbits(n) {
+    while (st.blen < n) {
+      if (st.pos >= bytes.length * 8) return -1;
+      if (st.track) { var e = st.pos + 8; for (var tb = st.pos; tb < e && tb < st.track.length; tb++) st.track[tb] = st.outLen; }
+      st.buf = (st.buf | (bytes[st.pos >> 3] << st.blen)) >>> 0;
+      st.blen += 8; st.pos += 8;
+    }
+    var v = st.buf & ((1 << n) - 1);
+    st.buf = (st.buf >>> n) >>> 0; st.blen -= n;
+    return v;
+  }
+  function emit(b) {
+    if (st.outLen >= st.out.length) { st.over = true; return false; }
+    st.out[st.outLen++] = b;
+    if (st.stopOnGarbage) {
+      var bad = (b < 0x20 && b !== 9 && b !== 10 && b !== 13) || b === 0x7F ? 1 : 0;
+      st.badCount += bad - st.win[st.winI];
+      st.win[st.winI] = bad;
+      st.winI = (st.winI + 1) & 15;
+      if (st.outLen > 64 && st.badCount >= 3) { st.garbageOut = st.outLen - 16; return false; }
+    }
+    if (st.fp && st.outLen >= st.nextFpEnd) {
+      var c = st.nextFp;
+      if (CRC32(st.out, c * FP_CHUNK, st.outLen) !== st.fp[c]) return false;
+      st.nextFp = c + 1;
+      st.nextFpEnd = Math.min(st.nextFp * FP_CHUNK + FP_CHUNK, st.fpRaw);
+    }
+    return true;
+  }
+  function maybeSnap() {
+    if (st.snaps && st.inSyms && st.lit && st.pos - st.lastSnapPos >= st.snapDist) {
+      st.snaps.push({ pos: st.pos, buf: st.buf, blen: st.blen, outLen: st.outLen, lit: st.lit, dist: st.dist, ff: st.finalFlag });
+      st.lastSnapPos = st.pos;
+    }
+  }
+  function decodeSym(h) {
+    var code = 0, len = 0;
+    for (;;) {
+      var b = getbits(1);
+      if (b < 0) return -1;
+      code = ((code << 1) | b) >>> 0; len++;
+      if (len > h.maxLen) return -1;
+      var d = code - h.firstCode[len];
+      if (h.count[len] && d >= 0 && d < h.count[len]) return h.syms[h.firstIdx[len] + d];
+    }
+  }
+  function readTables() {
+    var hlit = getbits(5), hdist = getbits(5), hclen = getbits(4);
+    if (hlit < 0 || hdist < 0 || hclen < 0) return null;
+    hlit += 257; hdist += 1; hclen += 4;
+    var cl = new Array(19);
+    for (var i = 0; i < 19; i++) cl[i] = 0;
+    for (i = 0; i < hclen; i++) { var v = getbits(3); if (v < 0) return null; cl[CL_ORDER[i]] = v; }
+    var ch = buildHuff(cl);
+    var lengths = new Array(hlit + hdist);
+    var n = 0;
+    while (n < hlit + hdist) {
+      var s = decodeSym(ch);
+      if (s < 0) return null;
+      if (s < 16) { lengths[n++] = s; }
+      else if (s === 16) {
+        if (n === 0) return null;
+        var prev = lengths[n - 1], rep = getbits(2);
+        if (rep < 0) return null;
+        rep += 3;
+        while (rep--) { if (n >= hlit + hdist) return null; lengths[n++] = prev; }
+      } else if (s === 17) {
+        var r2 = getbits(3); if (r2 < 0) return null;
+        r2 += 3;
+        while (r2--) { if (n >= hlit + hdist) return null; lengths[n++] = 0; }
+      } else {
+        var r3 = getbits(7); if (r3 < 0) return null;
+        r3 += 11;
+        while (r3--) { if (n >= hlit + hdist) return null; lengths[n++] = 0; }
+      }
+    }
+    return [buildHuff(lengths.slice(0, hlit)), buildHuff(lengths.slice(hlit))];
+  }
+  for (;;) {
+    if (!st.inSyms) {
+      var f = getbits(1); if (f < 0) return 'err';
+      var t = getbits(2); if (t < 0) return 'err';
+      st.finalFlag = f;
+      if (t === 0) {
+        st.buf = 0; st.blen = 0;
+        var w0 = getbits(16), w1 = getbits(16);
+        if (w0 < 0 || w1 < 0) return 'err';
+        if ((w0 ^ 0xFFFF) !== w1) return 'err';
+        for (var j = 0; j < w0; j++) {
+          var by = getbits(8);
+          if (by < 0) return 'err';
+          if (!emit(by)) return st.over ? 'err' : (st.fp ? 'fp' : 'garbage');
+        }
+        if (f) return 'done';
+        continue;
+      }
+      if (t === 1) { if (!FIXED) buildFixed(); st.lit = FIXED[0]; st.dist = FIXED[1]; }
+      else if (t === 2) {
+        var tb2 = readTables();
+        if (!tb2) return 'err';
+        st.lit = tb2[0]; st.dist = tb2[1];
+      } else return 'err';
+      st.inSyms = true;
+      maybeSnap();
+    }
+    var s = decodeSym(st.lit);
+    if (s < 0) return 'err';
+    if (s < 256) { if (!emit(s)) return st.over ? 'err' : (st.fp ? 'fp' : 'garbage'); }
+    else if (s === 256) {
+      st.inSyms = false; st.lit = null; st.dist = null;
+      st.lastSnapPos = -1000000;
+      if (st.finalFlag) return 'done';
+      maybeSnap();
+    } else {
+      if (s > 285) return 'err';
+      var li = s - 257;
+      var ex = LEN_EXTRA[li], L;
+      if (ex) { var e1 = getbits(ex); if (e1 < 0) return 'err'; L = LEN_BASE[li] + e1; } else L = LEN_BASE[li];
+      var ds = decodeSym(st.dist);
+      if (ds < 0 || ds > 29) return 'err';
+      var dex = DIST_EXTRA[ds], D;
+      if (dex) { var e2 = getbits(dex); if (e2 < 0) return 'err'; D = DIST_BASE[ds] + e2; } else D = DIST_BASE[ds];
+      if (D > st.outLen) return 'err';
+      var from = st.outLen - D;
+      for (var q = 0; q < L; q++) {
+        if (!emit(st.out[from + q])) return st.over ? 'err' : (st.fp ? 'fp' : 'garbage');
+      }
+    }
+    maybeSnap();
+  }
+}
+
+function decodeFP(hex) {
+  var arr = new Uint32Array(hex.length / 7);
+  for (var i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 7, 7), 36);
+  return arr;
+}
+
+// Full check of one candidate b64 string.
+function gunzip2(clean, fpArr, RAW, wantDebug) {
+  var bytes = b64ToBytes(clean);
+  if (!bytes || bytes.length < 20) return { bad: 'b64', cleanLen: clean.length };
+  bytes[0] = 0x1F; bytes[1] = 0x8B; bytes[2] = 8; bytes[3] = 0;
+  for (var z = 4; z < 10; z++) bytes[z] = 0;
+  var p = 10;
+  var st = mkState(bytes, RAW + 4096);
+  st.pos = p * 8;
+  st.fp = fpArr; st.fpRaw = RAW;
+  st.nextFpEnd = Math.min(FP_CHUNK, RAW);
+  if (wantDebug) { st.track = new Uint32Array(bytes.length * 8 + 16); st.snaps = []; st.snapDist = 256; }
+  var res = run(st);
+  if (res !== 'done' || st.outLen !== RAW) {
+    return { bad: res, outLen: st.outLen, errBit: st.pos, st: st };
+  }
+  return { ok: true, bytes: st.out, outLen: st.outLen, st: st };
+}
+
+function bitForOutLen(track, target, hiBound) {
+  var lo = 0, hi = Math.min(track.length - 1, hiBound);
+  while (lo < hi) {
+    var mid = (lo + hi) >> 1;
+    if (track[mid] >= target) hi = mid; else lo = mid + 1;
+  }
+  return lo;
+}
+
+function findPHi(g, cleanLen) {
+  var st = g.st;
+  var bit = -1;
+  if (g.bad === 'fp' && st && st.track && st.outLen > 0) {
+    bit = bitForOutLen(st.track, st.outLen, g.errBit || st.track.length - 1);
+  }
+  if (!(bit >= 0)) bit = g.errBit || cleanLen * 6;
+  var p = Math.floor(bit / 6) + 40;
+  if (p > cleanLen - 1) p = cleanLen - 1;
+  return p;
+}
+
+function repairB64(clean, EXPECT, fpArr, RAW) {
+  var g = gunzip2(clean, fpArr, RAW, true);
+  if (g.ok) return { ok: true, bytes: g.bytes, outLen: g.outLen, note: 'asis' };
+  var diff = EXPECT - clean.length;
+  if (diff !== -1 && diff !== 0 && diff !== 1) return { fail: 'len', got: clean.length, want: EXPECT };
+  var op = diff === 1 ? 0 : diff === 0 ? 1 : 2;
+  if (!g.st) return { fail: 'b64', got: clean.length, want: EXPECT };
+  var pHi = findPHi(g, clean.length);
+  var snaps = (g.st && g.st.snaps) || [];
+  snaps.unshift({ pos: 0, buf: 0, blen: 0, outLen: 0, lit: null, dist: null, ff: false, base: true });
+  var shared = g.st.out;
+  var st2 = mkState(null, 1);
+  st2.out = shared;
+  st2.stopOnGarbage = true;
+  st2.fp = fpArr; st2.fpRaw = RAW;
+  var budget = 0;
+  for (var off = 0; off <= 6000; off++) {
+    var p = pHi - off;
+    if (p < 0) break;
+    var nv = op === 2 ? 1 : 64;
+    for (var vi = 0; vi < nv; vi++) {
+      budget++;
+      if (budget > 80000) return { fail: 'budget', pHi: pHi, tried: budget };
+      var ins = op === 2 ? '' : B64_CHARS[vi];
+      var cand = clean.slice(0, p) + ins + clean.slice(p + (op === 0 ? 0 : 1));
+      var cb = b64ToBytes(cand);
+      if (!cb) continue;
+      cb[0] = 0x1F; cb[1] = 0x8B; cb[2] = 8; cb[3] = 0;
+      for (var z = 4; z < 10; z++) cb[z] = 0;
+      var bitP = p * 6;
+      var si = -1, lo = 0, hi = snaps.length - 1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (snaps[mid].pos <= bitP) { si = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      if (si < 0) continue;
+      var sn = snaps[si];
+      st2.bytes = cb;
+      st2.pos = sn.base ? 80 : sn.pos; st2.buf = sn.buf; st2.blen = sn.blen;
+      st2.outLen = sn.outLen; st2.lit = sn.lit; st2.dist = sn.dist;
+      st2.inSyms = !sn.base; st2.finalFlag = sn.ff;
+      st2.winI = 0; st2.badCount = 0; st2.win.fill(0); st2.garbageOut = -1; st2.over = false;
+      st2.nextFp = Math.floor(sn.outLen / FP_CHUNK);
+      st2.nextFpEnd = Math.min(st2.nextFp * FP_CHUNK + FP_CHUNK, RAW);
+      var r2 = run(st2);
+      if (r2 === 'done' && st2.outLen === RAW) {
+        return { ok: true, bytes: shared, outLen: st2.outLen, p: p, tried: budget, pHi: pHi };
+      }
+    }
+  }
+  return { fail: 'repair', pHi: pHi, tried: budget };
+}
+
+
+var B64 = `
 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
@@ -47,7 +373,7 @@ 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
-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
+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
@@ -76,46 +402,27 @@ k5Quj39IknrnVaVSr0dR8krvQ5HC8/dRUWot09wK42D4PPTu7sJBLqGhrvj6IHf9Z77jOQkKiezYCS7u
 MbWAVvL388UrIerPitcPIQm2rxpcMh94cNzihe/rdBhZpGklocfsuE0/IgNkFvjoGVlItpDq4CHzQaaJ+iDrwsGcnVKWYR0NLmBVTY7y/Foi9pYoQBokR6w9otKCK6/uaxRw71+PBn/Gkaehxqh7lfMsGtIUbFhPVOjYFMw4q5myYdRFPHbz1n2HdGJofFU1qkWKouiIDNeAq9Jyi+PBdfSe/lqmXJ8xIU94/yPugBMfZnwngYIts870zbOAIlpcFh8frT8N66HDiLIm9n1HzQJG0f0oSSHwprgGdSkqtF9SqKPQq0Y9tQBdH/GwY1goPxau4NQMjBOihHSkFrd0NyG4u4x6p/v6mU4w9iWM6aXmnB1vV+v5hX11HvBFAwngNQ94pWn0Niz4wLp9EFi3yiEa+7/A49B/ByYB0kkXIOWo1EMzzVxr7YH/ridLw2XFLX43URyDdEPOq6Mjes/EQiR0qOsX7oRvDreSOGNhmhr1ghws/LRlmRMSdd+X610QnKo0Ej03rSdDrDsL4e4DOy/MrVlmjdiySrEKZBMu13UBv9uhWQo9/+IDi4ibzuX/7Pxs+HowxjpGYJWiYCavHki1y5oXUNv9eXyceRBe1d6iq9fdNef0YLI9OnuOu4QAEkcEa5n6tWbRNZIkW2kXH4hlHbt58S22NKf6aUjDgS+mQwRA8ez5gMEG1kQqdu3UKbhLBdf8krteSYx3zyCpw2siOVly15TclSUFzHPCxiVEFsstVWA3pcCugoGth4pgui2ym1JECJ7Hl9H020suB4qrKZZDmW/BCXQ4+jqHu0TwQYRmTGCh1JotRWzQefFEcC6MNKa8prG1275cLMsnffxylFZoedXzeTMRBCTIamjZhmo7NGxUOaUUORM19MXqF0nZD5+rnKYuAWUliVYz8R2ixX3SYkflWzMluTIpBGEOncf24EECqza3pFVjfKckeQ7FTP0OT1eD33LVJ4YDlJl5H4ijaOaosPmem6b6
 DENOMLyQ/JXkH2breYsZIOq3MEtg54y9e0oEiwk9PEM2P5AooTG0s7gbeb5K131F6edx1PfOHzycJSz4VEdaRYsU9RaGulaFmkCtibw5qzPYrZkgDlF/S18W04waHVflc307Gy+ploXHaMs9esO3XIY04LD5ztLRrndJ61S73DUfKnaS6xgg1JL1s7SwjNZ/QH9E3V5nFPd9nzRqHDxFaL0pbf+dEm6UQxQ3rgNv7RZBv/2l5eqjhDoB4K4BcM2XEtdAy0ywUuBCN0quhjubObjGyGp+sh++3mPDY1QRu5vJ/mkfPnTmn3z6bc6USMKl6cPuVdzJlSkYCpAfr8R0YYmZV8Jp9Obvbr68+QW3S855EgX+gN5qTCs5Rzkim8mRX5HfvPnJmx/kqXY2gfm8CCJoye34g2fUmcuPuz1XdEWg71VKCF01ZTr/0zffg+7/9s1fqs4LDTQl8sv+t//0vczNL9C5/JsfE4B//psf/y/kAOXNDyFF7StXsmRkSkrlMq9UKHdOotHrUYw3BxYuvLNYuVLpBDuqA2obspWPeIRW6dYpDWmmCE+TW+/4fhUk4v9yPmdu4XGGfQ/8+R1rQPT23cxohYkBGZ0u52qmmldGQljtmaewjWnC1wxZJ1Cx+6YVz+VM2OGMLnxAtR3PM36WcUFD39oHTdADDaNyz0fFcUWz0BGN0MjWvUU3GAF1g3SfHct57Aj461jgbindjwe66hARQTHUmdyckGGnbusdo3e/9c79e+P2qDucPIRfKP/Cf08mZ72H7/w/+GPHEXgKAwA=
 `;
-const EXPECT = 68796;
-const RAW = 195695;
-const PART1 = 36000;
-const TAIL = '</html>\n';
-function pad(s){ const m = s.length % 4; return m === 3 ? s + '=' : m === 2 ? s + '==' : s; }
-function bytes(s){ try { return Uint8Array.from(atob(s), function(c){ return c.charCodeAt(0); }); } catch(e){ return null; } }
-async function inflate(bin){
-  const reader = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
-  const parts = [];
-  try {
-    for(;;){ const r = await reader.read(); if (r.done) return [await new Blob(parts).text(), true]; parts.push(r.value); }
-  } catch(e) { if (parts.length) return [await new Blob(parts).text(), false]; return null; }
+var clean = B64.replace(/\s+/g, '');
+var fpArr = decodeFP(FPH);
+var utf8 = new TextDecoder();
+function write(bytes, len) {
+  var text = utf8.decode(bytes.subarray(0, len));
+  document.open();
+  document.write(text);
+  document.close();
 }
-let clean = B64.replace(/\s+/g, '');
-const cands = [clean];
-if (clean.length !== EXPECT) {
-  const p = pad(clean);
-  const q = p.replace(/=+$/, '');
-  cands.push(p, q, q + '=', q + '==', 'H' + pad(q), 'H' + q);
+if (clean.length !== EXPECT) document.body.textContent = 'Потеря данных при вставке — восстанавливаю автоматически (до минуты), не закрывай вкладку...';
+var r = repairB64(clean, EXPECT, fpArr, RAW);
+if (r.ok) {
+  write(r.bytes, r.outLen);
+} else if (r.fail === 'len') {
+  fail('Ошибка вставки: получено ' + r.got + ' из ' + EXPECT + ' символов.<br><br>Как исправить: открой index.html (кнопка ✏️), выдели всё (Ctrl+A), удали, вставь весь блок из чата заново одним Ctrl+V и нажми Commit changes.');
+} else {
+  fail('Не удалось автоматически восстановить файл (получено ' + clean.length + ' из ' + EXPECT + ' символов).<br><br>Вставь блок из чата заново целиком: Ctrl+A → удалить → Ctrl+V → Commit changes.');
 }
-(async function(){
-  for (let i = 0; i < cands.length; i++) {
-    const bin = bytes(cands[i]);
-    if (!bin) continue;
-    const r = await inflate(bin);
-    if (!r) continue;
-    let t = await r[0];
-    if (t.length > RAW || t.charCodeAt(0) !== 60) continue;
-    if (!r[1] && t.length < RAW) t = t + TAIL.slice(TAIL.length - (RAW - t.length));
-    if (t.length !== RAW) continue;
-    document.open(); document.write(t); document.close();
-    return;
-  }
-  let msg;
-  if (clean.length < PART1) msg = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов. Вставьте в файл ОБЕ части из чата подряд: Ctrl+A, вставить часть 1, сразу вставить часть 2, сохранить.';
-  else if (clean.length >= EXPECT - 200) msg = 'Похоже, при вставке потерялись символы в середине файла (получено ' + clean.length + ' из ' + EXPECT + '). Вставьте заново: Ctrl+A, часть 1, сразу часть 2.';
-  else if (clean.length < EXPECT) msg = 'Вставлена только часть 1 (' + clean.length + ' из ' + EXPECT + ' символов). Откройте файл снова, нажмите Ctrl+End, допишите в конец часть 2 из чата и сохраните.';
-  else msg = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов, восстановить не удалось. Вставьте обе части из чата заново: Ctrl+A, часть 1, сразу часть 2.';
-  document.body.textContent = msg;
-})();
+} catch (e) {
+fail('Ошибка загрузчика: ' + e + '.<br><br>Вставь блок из чата заново целиком: Ctrl+A → удалить → Ctrl+V → Commit changes.');
+}
 })();
 </script>
 </body>
