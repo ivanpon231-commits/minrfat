@@ -65,6 +65,7 @@
     <span class="splash" id="splash">Тоже Майнкрафт!</span>
     <button id="playBtn" class="mcbtn">Играть</button>
     <button id="newBtn" class="mcbtn">Создать новый мир</button>
+    <button id="settingsBtn" class="mcbtn">Настройки...</button>
     <button id="modeBtn" class="mcbtn">Режим: творческий</button>
     <button id="saveBtn" class="mcbtn">Сохранить мир</button>
     <div class="mchint">WASD — движение · Пробел — прыжок · E — инвентарь · F5/V — вид от 3-го лица · ЛКМ — ломать · ПКМ — ставить · G — режим · Esc — меню</div>
@@ -80,6 +81,17 @@
   </div>
 </div>
 
+<div id="settings" class="overlay hidden">
+  <div class="mcpanel">
+    <h1 class="mctitle" style="font-size:30px;letter-spacing:4px">НАСТРОЙКИ</h1>
+    <button id="setDist" class="mcbtn">Дальность прорисовки: 4 чанка</button>
+    <button id="setFps" class="mcbtn">Ограничение FPS: Без ограничения</button>
+    <button id="setQuality" class="mcbtn">Качество графики: Высокое</button>
+    <button id="setDone" class="mcbtn">Готово</button>
+    <div class="mchint">«Без ограничения» гонит максимум кадров, но греет компьютер. Монитор всё равно показывает свою частоту.</div>
+  </div>
+</div>
+
 <div id="death" class="overlay hidden">
   <div class="panel">
     <h1>ВЫ УМЕРЛИ</h1>
@@ -92,10 +104,37 @@
 "use strict";
 
 const CHUNK = 16, WORLD_H = 64, SEA = 12;
-const RENDER_DIST = 4;
 const GRAVITY = 28, JUMP = 9, SPEED = 5.5, SPRINT = 8.5, FLY_SPEED = 13;
 const DAY_LENGTH = 1200;
 const SAVE_KEY = "minrfat_world_v2";
+const SETTINGS_KEY = "minrfat_settings_v1";
+
+let RENDER_DIST = 4;
+const settings = { dist: 4, fps: 0, quality: 'high' };
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (!s) return;
+    if ([2,3,4,5,6,7,8].includes(s.dist)) settings.dist = s.dist;
+    if ([0, 240, 144, 120, 60].includes(s.fps)) settings.fps = s.fps;
+    if (['high', 'medium', 'fast'].includes(s.quality)) settings.quality = s.quality;
+  } catch (err) {}
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) {}
+}
+function applySettings() {
+  RENDER_DIST = settings.dist;
+  if (scene && scene.fog) {
+    scene.fog.far = RENDER_DIST * 16 - 8;
+    scene.fog.near = Math.min(40, scene.fog.far * 0.6);
+  }
+  const dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(settings.quality === 'high' ? Math.min(dpr, 2) : settings.quality === 'medium' ? Math.min(dpr, 1.5) : 1);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+loadSettings();
+RENDER_DIST = settings.dist;
 
 const BLOCK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5, SAND:6, PLANK:7, BEDROCK:8, COAL:9, IRON:10, WATER:11, CACTUS:12, GLASS:13, BRICKS:14, GLOWSTONE:15, WOOL_W:16, WOOL_R:17, WOOL_B:18, SNOW:19, SPRUCE_LEAVES:20, BIRCH_WOOD:21 };
 const BLOCK_TILES = { 1:[0,2,1], 2:[2,2,2], 3:[3,3,3], 4:[12,12,4], 5:[5,5,5], 6:[6,6,6], 7:[7,7,7], 8:[8,8,8], 9:[9,9,9], 10:[10,10,10], 11:[11,11,11], 12:[13,13,13], 13:[14,14,14], 14:[15,15,15], 15:[16,16,16], 16:[17,17,17], 17:[18,18,18], 18:[19,19,19], 19:[20,20,20], 20:[21,21,21], 21:[4,4,22] };
@@ -708,7 +747,8 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 scene = new THREE.Scene();
 const SKY_DAY = new THREE.Color(0x9ad4ec), SKY_NIGHT = new THREE.Color(0x101830), SKY_DUSK = new THREE.Color(0xff8c4a);
 scene.background = new THREE.Color(0x9ad4ec);
-scene.fog = new THREE.Fog(0x9ad4ec, 40, RENDER_DIST * 16 - 8);
+scene.fog = new THREE.Fog(0x9ad4ec, 30, RENDER_DIST * 16 - 8);
+applySettings();
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.rotation.order = 'YXZ';
@@ -880,6 +920,52 @@ randomSplash();
 const menuEl = document.getElementById('menu');
 const invEl = document.getElementById('inv');
 const deathEl = document.getElementById('death');
+const settingsEl = document.getElementById('settings');
+let settingsOpen = false;
+
+const DIST_OPTS = [2, 3, 4, 5, 6, 7, 8];
+const FPS_OPTS = [0, 240, 144, 120, 60];
+const QUALITY_OPTS = ['high', 'medium', 'fast'];
+const FPS_LABEL = { 0: 'Без ограничения', 240: '240', 144: '144', 120: '120', 60: '60' };
+const QUALITY_LABEL = { high: 'Высокое', medium: 'Среднее', fast: 'Быстрое' };
+function refreshSettingsUI() {
+  document.getElementById('setDist').textContent = 'Дальность прорисовки: ' + settings.dist + ' чанк.' + (settings.dist === 1 ? '' : 'а');
+  document.getElementById('setFps').textContent = 'Ограничение FPS: ' + FPS_LABEL[settings.fps];
+  document.getElementById('setQuality').textContent = 'Качество графики: ' + QUALITY_LABEL[settings.quality];
+}
+refreshSettingsUI();
+function openSettings() {
+  settingsOpen = true;
+  menuEl.classList.add('hidden');
+  settingsEl.classList.remove('hidden');
+}
+function closeSettings() {
+  settingsOpen = false;
+  settingsEl.classList.add('hidden');
+  if (!locked && !player.dead) menuEl.classList.remove('hidden');
+}
+document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('setDone').addEventListener('click', closeSettings);
+document.getElementById('setDist').addEventListener('click', () => {
+  const i = DIST_OPTS.indexOf(settings.dist);
+  settings.dist = DIST_OPTS[(i + 1) % DIST_OPTS.length];
+  saveSettings();
+  applySettings();
+  refreshSettingsUI();
+});
+document.getElementById('setFps').addEventListener('click', () => {
+  const i = FPS_OPTS.indexOf(settings.fps);
+  settings.fps = FPS_OPTS[(i + 1) % FPS_OPTS.length];
+  saveSettings();
+  refreshSettingsUI();
+});
+document.getElementById('setQuality').addEventListener('click', () => {
+  const i = QUALITY_OPTS.indexOf(settings.quality);
+  settings.quality = QUALITY_OPTS[(i + 1) % QUALITY_OPTS.length];
+  saveSettings();
+  applySettings();
+  refreshSettingsUI();
+});
 
 document.addEventListener('keydown', (e) => {
   keys.add(e.code);
@@ -890,6 +976,7 @@ document.addEventListener('keydown', (e) => {
     if (invOpen) closeInv();
     else if (locked) openInv();
   }
+  if (e.code === 'Escape' && settingsOpen) closeSettings();
   if (/^Digit[1-8]$/.test(e.code)) selectSlot(parseInt(e.code.slice(5)) - 1);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -920,10 +1007,12 @@ document.addEventListener('pointerlockchange', () => {
     menuEl.classList.add('hidden');
     invEl.classList.add('hidden');
     deathEl.classList.add('hidden');
+    settingsEl.classList.add('hidden');
+    settingsOpen = false;
   } else if (invOpen) {
     menuEl.classList.add('hidden');
     invEl.classList.remove('hidden');
-  } else if (!player.dead) {
+  } else if (!player.dead && !settingsOpen) {
     randomSplash();
     menuEl.classList.remove('hidden');
   }
@@ -1677,7 +1766,11 @@ document.getElementById('newBtn').addEventListener('click', newWorld);
 window.addEventListener('beforeunload', saveWorld);
 setInterval(() => { if (locked) saveWorld(); }, 20000);
 
+let lastStreamT = 0;
 function streamChunks() {
+  const nowS = performance.now();
+  if (nowS - lastStreamT < 50) return;
+  lastStreamT = nowS;
   const pcx = Math.floor(player.pos.x / CHUNK), pcz = Math.floor(player.pos.z / CHUNK);
   let built = 0;
   for (let r = 0; r <= RENDER_DIST && built < 2; r++) {
@@ -1721,9 +1814,17 @@ function updateCamera() {
   camera.rotation.set(player.pitch, player.yaw, 0);
 }
 
+let lastFrameT = 0;
 function animate() {
-  requestAnimationFrame(animate);
-  const now = performance.now();
+  const nowMs = performance.now();
+  if (settings.fps > 0 && nowMs - lastFrameT < 1000 / settings.fps - 1) {
+    requestAnimationFrame(animate);
+    return;
+  }
+  lastFrameT = nowMs;
+  if (settings.fps > 0) requestAnimationFrame(animate);
+  else setTimeout(animate, 0);
+  const now = nowMs;
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
   gameTime += dt;
@@ -1771,7 +1872,8 @@ function animate() {
     scene.fog.near = 2; scene.fog.far = 26;
     scene.fog.color.set(0x2255aa);
   } else {
-    scene.fog.near = 40; scene.fog.far = RENDER_DIST * 16 - 8;
+    scene.fog.far = RENDER_DIST * 16 - 8;
+    scene.fog.near = Math.min(40, scene.fog.far * 0.6);
   }
 
   if (!player.dead) {
