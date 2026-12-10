@@ -69,7 +69,7 @@ ycpz0A1s28qgC1m5aQ+8oWX7gDSIDgkgCcLsHtZOG82WlDpj2DdylqF6yhchDy1OQqUgvwV29Y9Pk42a
 egPW8BB+f46mG8A+ngP0uvePKyiYuabhI2AUV6kHFzAO85ZDpnj2rsgH78/eBTMNj2gnvoCOjKzwm2TkP4v7PpauoxvrPQVUnOQU
 XHHVJ993zrPOR0i36RNofUDDzihvPo+U45xbjUezfwNvgdYIrd9X6AuoeyqlhihtsfkY2EH4d6Wj43j8YcJ0FGZZzThgjY945GVZ
 PRCHmAHAv5zEiyamnEXOK/czaIMpPuZK5W/cWcLp01vgUVYi93n4WVaBpRafFUl6p/HTZJQaP1uQt1Kui1R9QabCzRJJAIZAX6KU
-JPyTKPRFvuksIaflbgGRbgFRYLJvgEzzMkFks6LEiOjTJWwLRZuObuWVrvEgWE7x2jAH34gb/TW4UcwM3p/+JySC6Er/NydOEfte
+JPyTKPRFvuksIaflbgGRbgFRYLJvgEzzMkFks6LEiOjTJWwLRZuObuWVrvEgWE7x2jAH34gb/TW4UcwM3p/+JySC6Er/NydOEvte
 hVESVkUvHCMVkQyPPhXX779GjV4Zrhwa41Vb+qsnIuL9i8w+pR84i0KwZ9SFK6WU6HRYVExpduJaCtynSilpXIKJKC7hwyGIKeUO
 aL0fUULyC7TiURxAteDcQEJ8Q0jZixHfy0ntuuSNG5thjMMteLiqPVfQXfisGGNFlosZS19r/DvrFlig+BOb/g+Ed1in+F1R6urb
 INenrlpxloUbcO0iuCbThV50njgGpu+MQxb45pXSIAzHQXd52bTc2o8Dyx46J37NtcNldzxaDge+bX9Pq+nN1ZoGAJ2hxd/VRg52
@@ -527,7 +527,7 @@ h084OFaznTQjgMY3CrrbaPUbdf3uEYeyqXe6rUBiePBwZ49vJ3Q7/U4fwfGVwlHrtA5bh+YlIwnCbqPb
 vtrtJ2TqP/PFp9aqGNPpbuGpeX22CHNQPfqnuOy0Tje7JVBe5ZSo++NyZb6jTq2jknulsnvVnSw4aRpyGTDIY/s4aoS1rFRH9cxs
 VuZDdtr1OGwHrVRiIs4hFmTmqAvzseWk7uIMYmGaNvMhr6Vxr59KOZSdhKnmJ2HyscWNVlDvpjIptalQlFOoHTdq9VpmGqXcIcqY
 QOunG/MmAmYq5uQ868+FFZz9T7EaoaLW8CN3OjInIxtpxkx41cSmxDftsPkqlyxVDst/NnInCoKcpIKrxE4GgyIFDSl3vI5R0aj+
-TB2TybVN5tr2OkzrdNqCYgOb/HSfXEVHOmSjxzSYO/x6nYNa6p9vitZJK2h5wZGdKRplLOasb78OfVFp6a+iLWZRcfWaYubSTNJ
+TB2TybVN5tr2OkzrdNqCYgOb/HSfXEVHOmSjxzSYO/x6nYNa6p9vitZJK2h5wZGdKRplLOasb78OfVFp6a+iLWZRcfWaWYubSTNJ
 JWys6XyNnqwO80R1uGJW0b6nHqSzjVI01Wb+wtRrx6k1psXFzHLmsdz29OT/0kJfvxZ6nXnayBat2exZXyFan8Ujus+WPZq0B8UN
 KB2Plf+7uwuPSYKMjrIuFl3Cv9p/jQzSerH2M8tkRU3MR0HgPhVKnK9NBsF7SHiCrosCoT0EmivWRcHwrzVKgc77ZJMc8rC5gQqw
 C+2l9NxABc3w9QYq4CSUoc58h2OQE6ogqNauClUwOOliTMVK4bxSOK4UUDqsH7aAy5znRis4RgeSa4QryA1VsLBI1o1TgL4yUJNu
@@ -660,28 +660,55 @@ Wo2ppeQ4RxQLJYor8vuXP3v5gzKVLqYoXxXfHW9yOwGBmXTW8pPB0DVdEeq3wxpiV1WZxv/Ny+9B8//w
 nnUMmswINEzK2z4pTiiaKwPRCI9s3VoMg5HhbpAfs2O9iB0Z8TquCLeUH8cDQ3WI1GeY00VOTvhgh27rDeN3v/XGrbdnvelgMr8N
 v9D+hf8ez0+Gt9/4/wGtVvPUfeECAA==`;
 const EXPECT = 65332;
-const clean = B64.replace(/\s+/g, '');
-if (clean.length !== EXPECT) {
-  document.body.textContent = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов. Скопируйте файл из чата ЦЕЛИКОМ и вставьте заново.';
-  return;
-}
-let bin;
-try { bin = Uint8Array.from(atob(clean), function(c){ return c.charCodeAt(0); }); }
-catch(e) { document.body.textContent = 'Ошибка base64: ' + e; return; }
-const reader = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
-const parts = [];
-function pump(){
-  return reader.read().then(function(r){
-    if (r.done) { return new Blob(parts).text(); }
+function gunzip(bin){
+  const reader = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts = [];
+  return reader.read().then(function pump(r){
+    if (r.done) return new Blob(parts).text();
     parts.push(r.value);
-    return pump();
+    return reader.read().then(pump);
   });
 }
-pump().then(function(txt){
-  document.open(); document.write(txt); document.close();
-}).catch(function(e){
-  document.body.textContent = 'Load error: ' + e;
-});
+function tryLoad(s){
+  return new Promise(function(res){
+    let bin;
+    try { bin = Uint8Array.from(atob(s), function(c){ return c.charCodeAt(0); }); }
+    catch(e) { res(null); return; }
+    gunzip(bin).then(function(t){ res(t); }).catch(function(){ res(null); });
+  });
+}
+let clean = B64.replace(/\s+/g, '');
+const cands = [];
+function pad(s){
+  const m = s.length % 4;
+  if (m === 3) return s + '=';
+  if (m === 2) return s + '==';
+  return s;
+}
+if (clean.length === EXPECT) {
+  cands.push(clean);
+} else {
+  const p = pad(clean);
+  cands.push(p);
+  if (p.charAt(p.length - 1) === '=') {
+    const q = p.replace(/=+$/, '');
+    cands.push(q + '==');
+    cands.push(q);
+    cands.push('H' + pad(q));
+  }
+  if (p !== clean) cands.push(pad('H' + clean));
+}
+(async function(){
+  for (let i = 0; i < cands.length; i++) {
+    const txt = await tryLoad(cands[i]);
+    if (txt) {
+      document.open(); document.write(txt); document.close();
+      return;
+    }
+  }
+  document.body.textContent = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT +
+    ' символов и восстановить не удалось. Скопируйте файл из чата ЦЕЛИКОМ (с самой первой строки до последней) и вставьте заново.';
+})();
 })();
 </script>
 </body>
