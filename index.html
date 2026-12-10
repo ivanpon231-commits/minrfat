@@ -40,6 +40,10 @@
   .mcbtn { display: block; width: 320px; margin: 5px auto; padding: 10px 0; font-family: monospace; font-size: 15px; color: #fff; text-shadow: 2px 2px 0 #383838; background: linear-gradient(#8f8f8f, #6e6e6e); border: 2px solid #000; box-shadow: inset 2px 2px 0 #b8b8b8, inset -2px -2px 0 #4a4a4a; cursor: pointer; }
   .mcbtn:hover { background: linear-gradient(#8194c9, #5e73ab); }
   .mchint { color: #bbb; font-size: 11px; margin-top: 14px; }
+  .overlay.trans { background: rgba(0, 0, 0, 0.6) !important; }
+  .loadsub { color: #ddd; font-size: 14px; margin: 6px 0 0; }
+  .loadbar { width: 360px; height: 16px; border: 2px solid #000; background: #2e2e2e; box-shadow: inset 2px 2px 0 rgba(0,0,0,0.5); margin: 16px auto 6px; }
+  #loadBar { height: 100%; width: 0%; background: linear-gradient(#8ee05a, #4a8f3c); box-shadow: inset 0 2px 0 rgba(255,255,255,0.35); transition: width 0.12s; }
   .hidden { display: none !important; }
   #invGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0; max-width: 600px; }
   .icell { width: 72px; height: 74px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 9px; text-shadow: 1px 1px 2px #000; cursor: pointer; position: relative; background: rgba(255,255,255,0.06); }
@@ -89,6 +93,16 @@
     <button id="setQuality" class="mcbtn">Качество графики: Высокое</button>
     <button id="setDone" class="mcbtn">Готово</button>
     <div class="mchint">«Без ограничения» гонит максимум кадров, но греет компьютер. Монитор всё равно показывает свою частоту.</div>
+  </div>
+</div>
+
+<div id="load" class="overlay">
+  <div class="mcpanel">
+    <h1 class="mctitle">MINRFAT</h1>
+    <div class="loadsub" id="loadText">Генерация мира...</div>
+    <div class="loadbar"><div id="loadBar"></div></div>
+    <div class="mchint" id="loadPct">0%</div>
+    <div class="mchint" id="loadTip"></div>
   </div>
 </div>
 
@@ -191,8 +205,8 @@ function heightAt(x, z) {
   return Math.floor(Math.min(h, WORLD_H - 12));
 }
 function biomeAt(x, z) {
-  const b = fbm2(x * 0.015 + 700, z * 0.015 + 700);
-  const t = fbm2(x * 0.009 + 4100, z * 0.009 + 4100);
+  const b = fbm2(x * 0.008 + 700, z * 0.008 + 700);
+  const t = fbm2(x * 0.005 + 4100, z * 0.005 + 4100);
   if (b > 0.62) return 'desert';
   if (t < 0.36) return 'snow';
   if (t > 0.66) return 'savanna';
@@ -426,7 +440,7 @@ function villageFor(rx, rz) {
   const key = rx + ',' + rz;
   if (villageCache.has(key)) return villageCache.get(key);
   let v = null;
-  if (hash2(rx * 7919 + 101, rz * 6553 + 303) < 0.14) {
+  if (hash2(rx * 7919 + 101, rz * 6553 + 303) < 0.05) {
     const cx = rx * 128 + 40 + Math.floor(hash2(rx * 13 + 7, rz * 17 + 11) * 48);
     const cz = rz * 128 + 40 + Math.floor(hash2(rx * 19 + 3, rz * 23 + 5) * 48);
     const bio = biomeAt(cx, cz);
@@ -498,7 +512,7 @@ function ensureChunkData(cx, cz) {
       const bio = biomeAt(wx, wz);
       for (let y = 0; y <= h; y++) {
         let b = BLOCK.STONE;
-        if (y === h) b = (h > 34 || bio === 'snow') ? BLOCK.SNOW : (beach || bio === 'desert') ? BLOCK.SAND : BLOCK.GRASS;
+        if (y === h) b = bio === 'snow' ? BLOCK.SNOW : (beach || bio === 'desert') ? BLOCK.SAND : h > 34 ? BLOCK.STONE : BLOCK.GRASS;
         else if (y >= h - 3) b = beach ? BLOCK.SAND : BLOCK.DIRT;
         if (b === BLOCK.STONE) {
           if (y < 40 && hash3(wx, y, wz) < 0.012) b = BLOCK.COAL;
@@ -917,6 +931,21 @@ function randomSplash() {
 }
 randomSplash();
 
+const LOAD_TIPS = ['Строй убежище до темноты!', 'Деревни прячутся на равнинах!', 'Светокамень светит в пещерах!', 'Берёзы растут в берёзовом лесу!', 'Зомби теряют тебя из виду — беги!', 'Снег — только в зимнем биоме!', 'Копай глубже — найдёшь железо!'];
+function spiralCoords(r) {
+  const out = [];
+  for (let d = 0; d <= r; d++)
+    for (let dx = -d; dx <= d; dx++)
+      for (let dz = -d; dz <= d; dz++)
+        if (Math.max(Math.abs(dx), Math.abs(dz)) === d) out.push([dx, dz]);
+  return out;
+}
+function setLoading(p, text) {
+  document.getElementById('loadBar').style.width = p + '%';
+  document.getElementById('loadPct').textContent = p + '%';
+  if (text) document.getElementById('loadText').textContent = text;
+}
+
 const menuEl = document.getElementById('menu');
 const invEl = document.getElementById('inv');
 const deathEl = document.getElementById('death');
@@ -936,6 +965,7 @@ function refreshSettingsUI() {
 refreshSettingsUI();
 function openSettings() {
   settingsOpen = true;
+  if (gameStarted) settingsEl.classList.add('trans');
   menuEl.classList.add('hidden');
   settingsEl.classList.remove('hidden');
 }
@@ -1013,10 +1043,14 @@ document.addEventListener('pointerlockchange', () => {
     menuEl.classList.add('hidden');
     invEl.classList.remove('hidden');
   } else if (!player.dead && !settingsOpen) {
+    menuEl.classList.toggle('trans', gameStarted);
     randomSplash();
     menuEl.classList.remove('hidden');
   }
 });
+
+invEl.classList.add('trans');
+deathEl.classList.add('trans');
 
 let selected = 0;
 const hotbarEl = document.getElementById('hotbar');
@@ -1757,7 +1791,25 @@ function newWorld() {
   saveWorld();
   renderHotbar();
   updateHp();
-  canvas.requestPointerLock();
+  const loadEl2 = document.getElementById('load');
+  loadEl2.classList.remove('hidden');
+  document.getElementById('loadTip').textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+  setLoading(0, 'Создание нового мира...');
+  const nl = spiralCoords(Math.min(RENDER_DIST, 2));
+  let ni = 0;
+  function nwStep() {
+    if (ni < nl.length) {
+      buildChunkMesh(nl[ni][0], nl[ni][1]);
+      ni++;
+      setLoading(Math.round(ni / nl.length * 100), 'Создание нового мира...');
+      setTimeout(nwStep, 25);
+    } else {
+      for (let k = 0; k < 12; k++) spawnAnimal();
+      setLoading(100, 'Готово!');
+      setTimeout(() => { loadEl2.classList.add('hidden'); canvas.requestPointerLock(); }, 250);
+    }
+  }
+  nwStep();
 }
 document.getElementById('playBtn').addEventListener('click', () => canvas.requestPointerLock());
 document.getElementById('saveBtn').addEventListener('click', () => { saveWorld(); });
@@ -1766,31 +1818,35 @@ document.getElementById('newBtn').addEventListener('click', newWorld);
 window.addEventListener('beforeunload', saveWorld);
 setInterval(() => { if (locked) saveWorld(); }, 20000);
 
-let lastStreamT = 0;
+let lastStreamT = 0, lastUnloadT = 0;
 function streamChunks() {
   const nowS = performance.now();
   if (nowS - lastStreamT < 50) return;
   lastStreamT = nowS;
   const pcx = Math.floor(player.pos.x / CHUNK), pcz = Math.floor(player.pos.z / CHUNK);
-  let built = 0;
-  for (let r = 0; r <= RENDER_DIST && built < 2; r++) {
-    for (let dx = -r; dx <= r && built < 2; dx++) {
-      for (let dz = -r; dz <= r && built < 2; dz++) {
+  for (let r = 0; r <= RENDER_DIST; r++) {
+    let built = false;
+    for (let dx = -r; dx <= r && !built; dx++) {
+      for (let dz = -r; dz <= r && !built; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         const ch = chunks.get(chunkKey(pcx + dx, pcz + dz));
         if (!ch || (!ch.mesh && !ch.waterMesh && !ch.empty)) {
           buildChunkMesh(pcx + dx, pcz + dz);
-          built++;
+          built = true;
         }
       }
     }
+    if (built) break;
   }
-  chunks.forEach((ch) => {
-    if ((ch.mesh || ch.waterMesh) && Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > RENDER_DIST + 1) {
-      if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
-      if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); ch.waterMesh = null; }
-    }
-  });
+  if (nowS - lastUnloadT > 500) {
+    lastUnloadT = nowS;
+    chunks.forEach((ch) => {
+      if ((ch.mesh || ch.waterMesh) && Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > RENDER_DIST + 1) {
+        if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
+        if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); ch.waterMesh = null; }
+      }
+    });
+  }
 }
 
 let gameTime = 0;
@@ -1964,8 +2020,23 @@ let underwater = false;
 const loaded = loadWorld();
 renderHotbar();
 updateHp();
-for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) buildChunkMesh(dx, dz);
-for (let i = 0; i < 12; i++) spawnAnimal();
+document.getElementById('loadTip').textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+setLoading(0, 'Генерация мира...');
+const bootList = spiralCoords(Math.min(RENDER_DIST, 3));
+let bootI = 0;
+function bootStep() {
+  if (bootI < bootList.length) {
+    buildChunkMesh(bootList[bootI][0], bootList[bootI][1]);
+    bootI++;
+    setLoading(Math.round(bootI / bootList.length * 100), 'Генерация мира...');
+    setTimeout(bootStep, 30);
+  } else {
+    for (let i = 0; i < 12; i++) spawnAnimal();
+    setLoading(100, 'Готово!');
+    setTimeout(() => { document.getElementById('load').classList.add('hidden'); }, 350);
+  }
+}
+bootStep();
 animate();
 </script>
 </body>
