@@ -152,44 +152,135 @@ function cactusAt(x, z) {
 }
 
 function makeAtlas() {
-  const T = 16, canvas = document.createElement('canvas');
+  const T = 16;
+  const canvas = document.createElement('canvas');
   canvas.width = T * 16; canvas.height = T;
   const g = canvas.getContext('2d');
-  function speckle(tile, base, spots, count) {
-    g.fillStyle = base; g.fillRect(tile * T, 0, T, T);
-    for (let i = 0; i < count; i++) {
-      g.fillStyle = spots[i % spots.length];
-      g.fillRect(tile * T + Math.floor(hash2(i * 7 + tile * 31, i * 13 + tile) * T),
-                 Math.floor(hash2(i * 17 + tile, i * 5 + tile * 3) * T), 1, 1);
+  const P = (tile, x, y, c) => { g.fillStyle = c; g.fillRect(tile * T + x, y, 1, 1); };
+  const R = (tile, x, y) => hash2(tile * 977 + x * 31, y * 61 + tile * 13);
+  function base(tile, c) { g.fillStyle = c; g.fillRect(tile * T, 0, T, T); }
+  function dither(tile, dark, light, freq) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const r = R(tile, x, y);
+      if (r < freq) P(tile, x, y, dark);
+      else if (r > 1 - freq * 0.6) P(tile, x, y, light);
     }
   }
-  speckle(0, '#5a9c3a', ['#4f8c32', '#68ad44', '#549436'], 60);
-  speckle(1, '#79553a', ['#6b4a30', '#86603f'], 40);
-  g.fillStyle = '#5a9c3a'; g.fillRect(1 * T, 0, T, 4);
-  for (let x = 0; x < T; x++) if (hash2(x, 999) < 0.5) g.fillRect(1 * T + x, 4, 1, 1);
-  speckle(2, '#79553a', ['#6b4a30', '#86603f', '#5f412a'], 60);
-  speckle(3, '#8a8a8a', ['#7d7d7d', '#979797', '#747474'], 60);
-  g.fillStyle = '#6b4a2a'; g.fillRect(4 * T, 0, T, T);
-  for (let x = 0; x < T; x++) { g.fillStyle = hash2(x, 55) < 0.5 ? '#5d3f22' : '#75522e'; g.fillRect(4 * T + x, 0, 1, T); }
-  g.fillStyle = '#4a3319'; g.fillRect(4 * T + 3, 0, 1, T); g.fillRect(4 * T + 10, 0, 1, T);
-  speckle(5, '#3e6b27', ['#345c1f', '#4a7c30', '#2c4e1a'], 80);
-  speckle(6, '#dbcf9a', ['#d1c48c', '#e5daa8'], 50);
-  speckle(7, '#a9834e', ['#9c7844', '#b58e58'], 30);
-  g.fillStyle = '#8a6a3c';
-  for (let y = 3; y < T; y += 5) g.fillRect(7 * T, y, T, 1);
-  speckle(8, '#3a3a3a', ['#2c2c2c', '#4a4a4a', '#242424'], 70);
-  speckle(9, '#8a8a8a', ['#7d7d7d', '#979797'], 30);
-  g.fillStyle = '#1c1c1c';
-  for (let i = 0; i < 9; i++) g.fillRect(9 * T + 2 + Math.floor(hash2(i, 1) * 11), 2 + Math.floor(hash2(i, 2) * 11), 2, 2);
-  speckle(10, '#8a8a8a', ['#7d7d7d', '#979797'], 30);
-  g.fillStyle = '#d8a878';
-  for (let i = 0; i < 8; i++) g.fillRect(10 * T + 2 + Math.floor(hash2(i, 3) * 11), 2 + Math.floor(hash2(i, 4) * 11), 2, 2);
-  g.fillStyle = '#3a6fd8'; g.globalAlpha = 0.85; g.fillRect(11 * T, 0, T, T); g.globalAlpha = 1;
-  speckle(11, '#3a6fd8', ['#3565c4', '#4579e0'], 25);
-  g.fillStyle = '#6b4a2a'; g.fillRect(12 * T, 0, T, T);
-  for (let i = 0; i < 40; i++) { g.fillStyle = hash2(i, 66) < 0.5 ? '#5d3f22' : '#75522e'; g.fillRect(12 * T + Math.floor(hash2(i, 67) * T), Math.floor(hash2(i, 68) * T), 1, 1); }
-  g.strokeStyle = '#7fb85f';
-  for (let x = 1; x < T; x += 4) { g.beginPath(); g.moveTo(13 * T + x, 0); g.lineTo(13 * T + x, T); g.stroke(); }
+  base(0, '#58963a');
+  dither(0, '#4c8a30', '#65a746', 0.18);
+  for (let i = 0; i < 14; i++) {
+    const x = Math.floor(R(0, i, 900) * T), y = Math.floor(R(0, i, 901) * (T - 2));
+    P(0, x, y, '#6fb250'); P(0, x, y + 1, '#5a9c3e');
+  }
+  base(1, '#7b5638');
+  dither(1, '#6d4a2e', '#8a6242', 0.15);
+  for (let x = 0; x < T; x++) {
+    const d = 3 + Math.floor(R(1, x, 500) * 3);
+    for (let y = 0; y < d; y++) P(1, x, y, y === d - 1 ? '#4c8a30' : '#58963a');
+    if (R(1, x, 501) < 0.3) P(1, x, d, '#4c8a30');
+  }
+  base(2, '#7b5638');
+  dither(2, '#6d4a2e', '#8a6242', 0.2);
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(R(2, i, 600) * (T - 2)), y = Math.floor(R(2, i, 601) * (T - 1));
+    P(2, x, y, '#93724e'); P(2, x + 1, y, '#93724e');
+  }
+  base(3, '#8b8b8b');
+  dither(3, '#7e7e7e', '#989898', 0.18);
+  for (let i = 0; i < 4; i++) {
+    let x = Math.floor(R(3, i, 700) * T), y = Math.floor(R(3, i, 701) * T);
+    for (let s = 0; s < 5; s++) {
+      P(3, x, y, '#6f6f6f');
+      x = (x + Math.floor(R(3, i, 702 + s) * 3) - 1 + T) % T;
+      y = (y + 1) % T;
+    }
+  }
+  for (let x = 0; x < T; x++) {
+    const tone = R(4, x, 800);
+    for (let y = 0; y < T; y++) {
+      const r = R(4, x, y);
+      let c = tone < 0.35 ? '#5a3c20' : tone < 0.7 ? '#6d4b2c' : '#7d5936';
+      if (r < 0.08) c = '#523619';
+      if (r > 0.94) c = '#8a6742';
+      P(4, x, y, c);
+    }
+  }
+  base(5, '#3c6a24');
+  dither(5, '#345c1e', '#4a7c2e', 0.22);
+  for (let i = 0; i < 10; i++) {
+    const x = Math.floor(R(5, i, 950) * T), y = Math.floor(R(5, i, 951) * T);
+    P(5, x, y, '#2a4a16');
+  }
+  base(6, '#ddd19a');
+  dither(6, '#d2c68c', '#e8dcac', 0.16);
+  for (let i = 0; i < 8; i++) {
+    const x = Math.floor(R(6, i, 960) * T), y = Math.floor(R(6, i, 961) * T);
+    P(6, x, y, '#c4b87e');
+  }
+  for (let y = 0; y < T; y++) {
+    const board = Math.floor(y / 4);
+    for (let x = 0; x < T; x++) {
+      const r = R(7, x, y);
+      let c = '#a8824e';
+      if (r < 0.12) c = '#9c7844'; else if (r > 0.9) c = '#b58e58';
+      if (y % 4 === 3) c = '#7d5c34';
+      if (x === (board % 2 ? 4 : 12) && y % 4 !== 3) c = '#8a683c';
+      P(7, x, y, c);
+    }
+  }
+  base(8, '#3c3c3c');
+  for (let y = 0; y < T; y += 2) for (let x = 0; x < T; x += 2) {
+    const r = R(8, x, y);
+    const c = r < 0.3 ? '#2e2e2e' : r < 0.6 ? '#3c3c3c' : r < 0.85 ? '#4a4a4a' : '#565656';
+    g.fillStyle = c; g.fillRect(8 * T + x, y, 2, 2);
+  }
+  function stoneBase(tile) {
+    base(tile, '#8b8b8b');
+    dither(tile, '#7e7e7e', '#989898', 0.15);
+  }
+  function blobs(tile, main, light, n) {
+    for (let i = 0; i < n; i++) {
+      const x = 1 + Math.floor(R(tile, i, 970) * (T - 4)), y = 1 + Math.floor(R(tile, i, 971) * (T - 4));
+      g.fillStyle = main; g.fillRect(tile * T + x, y, 3, 2);
+      g.fillRect(tile * T + x + 1, y + 2, 2, 1);
+      P(tile, x, y, light);
+    }
+  }
+  stoneBase(9); blobs(9, '#232323', '#3d3d3d', 4);
+  stoneBase(10); blobs(10, '#c89070', '#e0b494', 4);
+  base(11, '#3565c8');
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const r = R(11, x, y);
+    let c = null;
+    if ((y + Math.floor(R(11, Math.floor(x / 4), 990) * 2)) % 5 === 0 && r < 0.5) c = '#4472d8';
+    if (r > 0.96) c = '#5a86e4';
+    if (c) P(11, x, y, c);
+  }
+  base(12, '#a8824e');
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    const ring = Math.floor(d) % 2 === 0;
+    const r = R(12, x, y);
+    let c = ring ? '#9c7844' : '#b08a54';
+    if (d > 6.5) c = '#6d4b2c';
+    if (r < 0.06) c = '#8a683c';
+    P(12, x, y, c);
+  }
+  base(13, '#3e7a2e');
+  for (let x = 0; x < T; x++) {
+    const ridge = x % 4 === 1;
+    for (let y = 0; y < T; y++) {
+      const r = R(13, x, y);
+      let c = ridge ? '#2f6322' : '#3e7a2e';
+      if (!ridge && r < 0.1) c = '#356d28';
+      if (!ridge && r > 0.93) c = '#4c8a38';
+      P(13, x, y, c);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = 2 + Math.floor(R(13, i, 995) * (T - 4)), y = Math.floor(R(13, i, 996) * T);
+    P(13, x, y, '#e8f0d8');
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
