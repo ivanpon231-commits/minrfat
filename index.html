@@ -196,24 +196,57 @@ function noise3(x, y, z) {
 function fbm2(x, z) {
   return noise2(x, z) * 0.5 + noise2(x * 2.1 + 100, z * 2.1 + 100) * 0.3 + noise2(x * 4.3 + 200, z * 4.3 + 200) * 0.2;
 }
-function heightAt(x, z) {
-  const cont = fbm2(x * 0.008 + 3000, z * 0.008 + 3000);
-  const hills = fbm2(x * 0.03 + 900, z * 0.03 + 900);
+const BIOME_SIZE = 160;
+const BIOME_LAND = ['plains', 'forest', 'birch', 'taiga', 'savanna', 'desert', 'snow'];
+function biomeCell(bx, bz) {
+  const r = hash2(bx * 7919 + 13, bz * 6553 + 71);
+  if (r < 0.16) return 'ocean';
+  return BIOME_LAND[Math.floor(((r - 0.16) / 0.84) * BIOME_LAND.length) % BIOME_LAND.length];
+}
+function biomeAt(x, z) {
+  return biomeCell(Math.floor(x / BIOME_SIZE), Math.floor(z / BIOME_SIZE));
+}
+function landHeight(x, z, cont, hills) {
   const mtn = fbm2(x * 0.011 + 7777, z * 0.011 + 7777);
   let h = 2 + cont * 24 + hills * 8;
   if (mtn > 0.58) h += (mtn - 0.58) * 90;
-  return Math.floor(Math.min(h, WORLD_H - 12));
+  return h;
 }
-function biomeAt(x, z) {
-  const b = fbm2(x * 0.008 + 700, z * 0.008 + 700);
-  const t = fbm2(x * 0.005 + 4100, z * 0.005 + 4100);
-  if (b > 0.62) return 'desert';
-  if (t < 0.36) return 'snow';
-  if (t > 0.66) return 'savanna';
-  if (b < 0.33) return 'taiga';
-  if (b < 0.4) return 'birch';
-  if (b < 0.46) return 'forest';
-  return 'plains';
+function oceanHeight(x, z) {
+  const deep = fbm2(x * 0.02 + 5555, z * 0.02 + 5555);
+  return SEA - 2 - deep * 7;
+}
+function heightAt(x, z) {
+  const cont = fbm2(x * 0.008 + 3000, z * 0.008 + 3000);
+  const hills = fbm2(x * 0.03 + 900, z * 0.03 + 900);
+  const bx = Math.floor(x / BIOME_SIZE), bz = Math.floor(z / BIOME_SIZE);
+  let h = biomeCell(bx, bz) === 'ocean' ? oceanHeight(x, z) : landHeight(x, z, cont, hills);
+  const ex = Math.min(x - bx * BIOME_SIZE, (bx + 1) * BIOME_SIZE - x);
+  const ez = Math.min(z - bz * BIOME_SIZE, (bz + 1) * BIOME_SIZE - z);
+  const edge = Math.min(ex, ez);
+  if (edge < 12) {
+    const nb = ex < ez
+      ? biomeCell(x - bx * BIOME_SIZE < BIOME_SIZE / 2 ? bx - 1 : bx + 1, bz)
+      : biomeCell(bx, z - bz * BIOME_SIZE < BIOME_SIZE / 2 ? bz - 1 : bz + 1);
+    const hn = nb === 'ocean' ? oceanHeight(x, z) : landHeight(x, z, cont, hills);
+    const t = edge / 12;
+    h = hn + (h - hn) * t;
+  }
+  return Math.floor(Math.min(Math.max(h, 3), WORLD_H - 12));
+}
+function findSpawn() {
+  let fallback = null;
+  for (let r = 0; r < 24; r++) {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + r * 0.7;
+      const x = Math.round(8 + Math.cos(a) * r * 8);
+      const z = Math.round(8 + Math.sin(a) * r * 8);
+      const h = heightAt(x, z);
+      if (h > SEA + 1) return [x + 0.5, h + 2, z + 0.5];
+      if (!fallback && h > SEA - 4) fallback = [x + 0.5, SEA + 2, z + 0.5];
+    }
+  }
+  return fallback || [8.5, heightAt(8, 8) + 3, 8.5];
 }
 function treeTypeAt(x, z) {
   const biome = biomeAt(x, z);
@@ -256,10 +289,10 @@ function makeAtlas() {
   base(1, '#7d5a3e');
   dither(1, '#6f4e34', '#8a6648', 0.18);
   for (let x = 0; x < T; x++) {
-    const r1 = R(1, x, 500);
-    const d = r1 < 0.2 ? 4 : r1 < 0.65 ? 3 : 2;
-    for (let y = 0; y < d; y++) P(1, x, y, y === d - 1 ? '#4a8034' : '#54903a');
-    if (R(1, x, 501) < 0.25) P(1, x, d, '#4a8034');
+    P(1, x, 0, '#54903a');
+    P(1, x, 1, '#54903a');
+    P(1, x, 2, '#4a8034');
+    if (R(1, x, 501) < 0.3) P(1, x, 3, '#4a8034');
   }
   base(2, '#7d5a3e');
   dither(2, '#6f4e34', '#8a6648', 0.18);
@@ -278,12 +311,14 @@ function makeAtlas() {
     }
   }
   for (let x = 0; x < T; x++) {
-    const tone = R(4, x, 800);
+    const stripe = R(4, x, 810);
+    const bark = stripe < 0.3 ? '#4a301c' : stripe < 0.62 ? '#5d3f26' : stripe < 0.85 ? '#6d4b2c' : '#7a5735';
     for (let y = 0; y < T; y++) {
       const r = R(4, x, y);
-      let c = tone < 0.35 ? '#5a3c20' : tone < 0.7 ? '#6d4b2c' : '#7d5936';
-      if (r < 0.08) c = '#523619';
-      if (r > 0.94) c = '#8a6742';
+      let c = bark;
+      if (r < 0.07) c = '#3e2817';
+      else if (r > 0.94) c = '#8a6742';
+      if (y % 8 === 3 && r < 0.3) c = '#46301c';
       P(4, x, y, c);
     }
   }
@@ -794,10 +829,14 @@ function glowTexture(kind) {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   if (kind === 'sun') {
-    g.fillStyle = 'rgba(255,236,170,0.85)';
-    g.beginPath(); g.arc(32, 32, 16, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff8d8';
-    g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,214,100,0.45)';
+    g.fillRect(8, 8, 48, 48);
+    g.fillStyle = '#ffdf76';
+    g.fillRect(13, 13, 38, 38);
+    g.fillStyle = '#fff4bc';
+    g.fillRect(17, 17, 30, 30);
+    g.fillStyle = '#fffbe2';
+    g.fillRect(21, 21, 22, 22);
   } else {
     g.fillStyle = '#dfe6f5';
     g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
@@ -869,8 +908,9 @@ const player = {
   hp: 20, air: 10, mode: 'creative',
   lastDamage: -99, dead: false, walkT: 0,
 };
-player.pos.y = heightAt(8, 8) + 2;
-const inv = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0 };
+const spawn0 = findSpawn();
+player.pos.set(spawn0[0], spawn0[1], spawn0[2]);
+const inv = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0 };
 let timeOfDay = 0.25;
 
 function boxCollides(px, py, pz, hw, hh) {
@@ -1006,7 +1046,6 @@ document.addEventListener('keydown', (e) => {
     if (invOpen) closeInv();
     else if (locked) openInv();
   }
-  if (e.code === 'Escape' && settingsOpen) closeSettings();
   if (/^Digit[1-8]$/.test(e.code)) selectSlot(parseInt(e.code.slice(5)) - 1);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1143,7 +1182,8 @@ function takeDamage(d) {
 }
 
 function respawn() {
-  player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+  const sp = findSpawn();
+  player.pos.set(sp[0], sp[1], sp[2]);
   player.vel.set(0, 0, 0);
   player.hp = 20; player.air = 10; player.dead = false;
   deathEl.classList.add('hidden');
@@ -1784,7 +1824,8 @@ function newWorld() {
   animals.length = 0;
   SEED = Math.floor(Math.random() * 100000) + 1;
   timeOfDay = 0.25;
-  player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+  const sp = findSpawn();
+  player.pos.set(sp[0], sp[1], sp[2]);
   player.vel.set(0, 0, 0);
   player.hp = 20; player.dead = false; player.air = 10;
   Object.keys(inv).forEach((k) => { inv[k] = 0; });
@@ -1953,7 +1994,8 @@ function animate() {
       takeDamage(Math.round((-wasVy - 14) * 1.2));
     }
     if (player.pos.y < -20) {
-      player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
+      const sp = findSpawn();
+      player.pos.set(sp[0], sp[1], sp[2]);
       player.vel.set(0, 0, 0);
       takeDamage(6);
     }
