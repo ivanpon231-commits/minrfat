@@ -69,9 +69,11 @@
     <span class="splash" id="splash">Тоже Майнкрафт!</span>
     <button id="playBtn" class="mcbtn">Играть</button>
     <button id="newBtn" class="mcbtn">Создать новый мир</button>
+    <button id="worldsBtn" class="mcbtn">Мои миры</button>
     <button id="settingsBtn" class="mcbtn">Настройки...</button>
     <button id="modeBtn" class="mcbtn">Режим: творческий</button>
     <button id="saveBtn" class="mcbtn">Сохранить мир</button>
+    <button id="exitBtn" class="mcbtn">Сохранить и выйти</button>
     <div class="mchint">WASD — движение · Пробел — прыжок · E — инвентарь · F5/V — вид от 3-го лица · ЛКМ — ломать · ПКМ — ставить · G — режим · Esc — меню</div>
   </div>
 </div>
@@ -93,6 +95,15 @@
     <button id="setQuality" class="mcbtn">Качество графики: Высокое</button>
     <button id="setDone" class="mcbtn">Готово</button>
     <div class="mchint">«Без ограничения» гонит максимум кадров, но греет компьютер. Монитор всё равно показывает свою частоту.</div>
+  </div>
+</div>
+
+<div id="saves" class="overlay hidden">
+  <div class="mcpanel">
+    <h1 class="mctitle" style="font-size:30px;letter-spacing:4px">МОИ МИРЫ</h1>
+    <div id="savesList"></div>
+    <button id="savesBack" class="mcbtn">Назад</button>
+    <div class="mchint">Выбери слот, чтобы продолжить игру, или пустой — чтобы начать новый мир в нём.</div>
   </div>
 </div>
 
@@ -120,7 +131,13 @@
 const CHUNK = 16, WORLD_H = 64, SEA = 12;
 const GRAVITY = 28, JUMP = 10.5, SPEED = 5.5, SPRINT = 8.5, FLY_SPEED = 13;
 const DAY_LENGTH = 1200;
-const SAVE_KEY = "minrfat_world_v2";
+const SLOT_COUNT = 3;
+function slotKey(i) { return 'minrfat_world_v2_s' + i; }
+let activeSlot = 0;
+try {
+  const a = parseInt(localStorage.getItem('minrfat_active_slot'));
+  if (a >= 0 && a < SLOT_COUNT) activeSlot = a;
+} catch (err) {}
 const SETTINGS_KEY = "minrfat_settings_v1";
 
 let RENDER_DIST = 4;
@@ -196,8 +213,7 @@ function noise3(x, y, z) {
 function fbm2(x, z) {
   return noise2(x, z) * 0.5 + noise2(x * 2.1 + 100, z * 2.1 + 100) * 0.3 + noise2(x * 4.3 + 200, z * 4.3 + 200) * 0.2;
 }
-const BIOME_SIZE = 128;
-const BIOME_LAND = ['plains', 'forest', 'birch', 'taiga', 'savanna', 'desert', 'snow'];
+const BIOME_SIZE = 160;
 function siteRand(bx, bz) {
   return hash2(bx * 7919 + 13, bz * 6553 + 71);
 }
@@ -216,11 +232,21 @@ function biomeRegion(x, z) {
       else if (d < d2) { d2 = d; r2 = rr; }
     }
   }
-  const pick = (r) => r < 0.16 ? 'ocean' : BIOME_LAND[Math.floor(((r - 0.16) / 0.84) * BIOME_LAND.length) % BIOME_LAND.length];
+  const pick = (r) => r < 0.13 ? 'ocean' : 'land';
   return [pick(r1), pick(r2), Math.sqrt(d1), Math.sqrt(d2)];
 }
+function landBiomeAt(x, z) {
+  const t = fbm2(x * 0.0022 + 1234, z * 0.0022 + 1234);
+  const m = fbm2(x * 0.0031 + 4321, z * 0.0031 + 4321);
+  if (t < 0.35) return 'snow';
+  if (t < 0.45) return 'taiga';
+  if (t > 0.66) return m < 0.46 ? 'desert' : 'savanna';
+  if (m > 0.56) return 'forest';
+  if (m > 0.47) return 'birch';
+  return 'plains';
+}
 function biomeAt(x, z) {
-  return biomeRegion(x, z)[0];
+  return biomeRegion(x, z)[0] === 'ocean' ? 'ocean' : landBiomeAt(x, z);
 }
 function landHeight(x, z, cont, hills) {
   const mtn = fbm2(x * 0.011 + 7777, z * 0.011 + 7777);
@@ -864,16 +890,16 @@ const waterCanvas = document.createElement('canvas');
 waterCanvas.width = 16; waterCanvas.height = 16;
 const waterCtx = waterCanvas.getContext('2d');
 function drawWaterFrame(t) {
-  const shift = Math.floor(t * 3) % 16;
-  const shift2 = Math.floor(t * 2) % 16;
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      const r = hash2((x + shift) * 17 + 3, (y + shift2) * 23 + 7);
+      const wave = Math.sin(x * 0.8 + y * 0.55 + t * 4.2) + Math.sin(y * 1.1 - x * 0.4 + t * 2.6) * 0.6;
+      const r = hash2(x * 17 + 3, y * 23 + 7);
       let c = '#3565c8';
-      if ((y + shift) % 5 === 0 && r < 0.55) c = '#4472d8';
-      else if ((x + shift2) % 7 === 0 && r < 0.4) c = '#3d6bd4';
-      else if (r > 0.965) c = '#5a86e4';
-      else if (r < 0.05) c = '#2d55b0';
+      if (wave > 0.75) c = '#4e7ee2';
+      else if (wave > 0.15) c = '#4472d8';
+      else if (wave < -1.0) c = '#2b52a8';
+      if (r > 0.965) c = '#6690ec';
+      else if (r < 0.04) c = '#2d4c9c';
       waterCtx.fillStyle = c;
       waterCtx.fillRect(x, y, 1, 1);
     }
@@ -1053,6 +1079,19 @@ function randomSplash() {
 randomSplash();
 
 const LOAD_TIPS = ['Строй убежище до темноты!', 'Деревни прячутся на равнинах!', 'Светокамень светит в пещерах!', 'Берёзы растут в берёзовом лесу!', 'Зомби теряют тебя из виду — беги!', 'Снег — только в зимнем биоме!', 'Копай глубже — найдёшь железо!'];
+const LOAD_STAGES = [
+  [0, 'Добро пожаловать в игру!'],
+  [12, 'Формирование рельефа...'],
+  [40, 'Посадка деревьев...'],
+  [65, 'Расстановка деревень...'],
+  [85, 'Заселение животных...'],
+  [96, 'Почти готово...'],
+];
+function stageText(p) {
+  let s = LOAD_STAGES[0][1];
+  for (const [th, txt] of LOAD_STAGES) if (p >= th) s = txt;
+  return s;
+}
 function spiralCoords(r) {
   const out = [];
   for (let d = 0; d <= r; d++)
@@ -1071,6 +1110,7 @@ const menuEl = document.getElementById('menu');
 const invEl = document.getElementById('inv');
 const deathEl = document.getElementById('death');
 const settingsEl = document.getElementById('settings');
+const savesEl = document.getElementById('saves');
 let settingsOpen = false;
 
 const DIST_OPTS = [2, 3, 4, 5, 6, 7, 8];
@@ -1118,6 +1158,55 @@ document.getElementById('setQuality').addEventListener('click', () => {
   refreshSettingsUI();
 });
 
+function renderSaves() {
+  const list = document.getElementById('savesList');
+  list.innerHTML = '';
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    let info = null;
+    try {
+      const raw = localStorage.getItem(slotKey(i));
+      if (raw) {
+        const s = JSON.parse(raw);
+        const d = s.saved ? new Date(s.saved) : null;
+        info = 'Сид ' + s.seed + (d ? ' · ' + d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '');
+      }
+    } catch (err) {}
+    const b = document.createElement('button');
+    b.className = 'mcbtn';
+    b.style.width = '420px';
+    if (info) {
+      b.textContent = 'Мир ' + (i + 1) + ' — ' + info;
+      if (i === activeSlot) b.style.background = 'linear-gradient(#5a8f4c, #3e7a34)';
+    } else {
+      b.textContent = 'Мир ' + (i + 1) + ' — пусто (новый мир)';
+    }
+    b.addEventListener('click', () => {
+      activeSlot = i;
+      try { localStorage.setItem('minrfat_active_slot', String(i)); } catch (err) {}
+      suppressSave = true;
+      location.reload();
+    });
+    list.appendChild(b);
+  }
+}
+function openSaves() {
+  saveWorld();
+  renderSaves();
+  menuEl.classList.add('hidden');
+  savesEl.classList.remove('hidden');
+}
+function closeSaves() {
+  savesEl.classList.add('hidden');
+  if (!locked && !player.dead) menuEl.classList.remove('hidden');
+}
+document.getElementById('worldsBtn').addEventListener('click', openSaves);
+document.getElementById('savesBack').addEventListener('click', closeSaves);
+document.getElementById('exitBtn').addEventListener('click', () => {
+  saveWorld();
+  suppressSave = true;
+  location.reload();
+});
+
 document.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyF' && player.mode === 'creative') player.fly = !player.fly;
@@ -1158,6 +1247,7 @@ document.addEventListener('pointerlockchange', () => {
     invEl.classList.add('hidden');
     deathEl.classList.add('hidden');
     settingsEl.classList.add('hidden');
+    savesEl.classList.add('hidden');
     settingsOpen = false;
   } else if (invOpen) {
     menuEl.classList.add('hidden');
@@ -1468,7 +1558,7 @@ function spawnZombie() {
     pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
     vel: new THREE.Vector3(),
     yaw: Math.random() * Math.PI * 2,
-    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0, aggro: false, aggroT: 0,
+    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0, aggro: false, aggroT: 0, wPause: false,
   };
   zomb.mesh = makeZombieMesh();
   scene.add(zomb.mesh);
@@ -1519,8 +1609,17 @@ function updateZombies(dt, dayFactor) {
     } else {
       z.aggro = false;
       z.wanderT -= dt;
-      if (z.wanderT <= 0) { z.wanderT = 2 + Math.random() * 3; z.yaw = Math.random() * Math.PI * 2; }
-      speed = 0.8;
+      if (z.wanderT <= 0) {
+        if (z.wPause) {
+          z.wPause = false;
+          z.yaw += (Math.random() - 0.5) * 2.4;
+          z.wanderT = 2 + Math.random() * 4;
+        } else {
+          z.wPause = true;
+          z.wanderT = 1 + Math.random() * 2.5;
+        }
+      }
+      speed = z.wPause ? 0 : 0.9;
     }
     z.vel.x = Math.sin(z.yaw) * speed;
     z.vel.z = Math.cos(z.yaw) * speed;
@@ -1854,11 +1953,12 @@ function saveWorld() {
       m.forEach((v, i) => { flat.push(i, v); });
       ed.push([key, flat]);
     });
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
+    localStorage.setItem(slotKey(activeSlot), JSON.stringify({
       seed: SEED,
       time: timeOfDay,
       mode: player.mode,
       hp: player.hp,
+      saved: Date.now(),
       inv,
       hotbar,
       player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
@@ -1868,7 +1968,7 @@ function saveWorld() {
 }
 function loadWorld() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(slotKey(activeSlot));
     if (!raw) return false;
     const s = JSON.parse(raw);
     SEED = s.seed;
@@ -1916,14 +2016,15 @@ function newWorld() {
   const loadEl2 = document.getElementById('load');
   loadEl2.classList.remove('hidden');
   document.getElementById('loadTip').textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
-  setLoading(0, 'Создание нового мира...');
+  setLoading(0, 'Добро пожаловать в новый мир!');
   const nl = spiralCoords(Math.min(RENDER_DIST, 2));
   let ni = 0;
   function nwStep() {
     if (ni < nl.length) {
       buildChunkMesh(nl[ni][0], nl[ni][1]);
       ni++;
-      setLoading(Math.round(ni / nl.length * 100), 'Создание нового мира...');
+      const p = Math.round(ni / nl.length * 100);
+      setLoading(p, stageText(p));
       setTimeout(nwStep, 25);
     } else {
       for (let k = 0; k < 12; k++) spawnAnimal();
@@ -1937,8 +2038,9 @@ document.getElementById('playBtn').addEventListener('click', () => canvas.reques
 document.getElementById('saveBtn').addEventListener('click', () => { saveWorld(); });
 document.getElementById('modeBtn').addEventListener('click', toggleMode);
 document.getElementById('newBtn').addEventListener('click', newWorld);
-window.addEventListener('beforeunload', saveWorld);
-setInterval(() => { if (locked) saveWorld(); }, 20000);
+let suppressSave = false;
+window.addEventListener('beforeunload', () => { if (!suppressSave) saveWorld(); });
+setInterval(() => { if (locked && !suppressSave) saveWorld(); }, 20000);
 
 let lastStreamT = 0, lastUnloadT = 0;
 function streamChunks() {
@@ -2008,7 +2110,7 @@ function animate() {
   lastTime = now;
   gameTime += dt;
   waterAnimT += dt;
-  if (waterAnimT > 0.12) { drawWaterFrame(gameTime); waterAnimT = 0; }
+  if (waterAnimT > 0.08) { drawWaterFrame(gameTime); waterAnimT = 0; }
   waterMaterial.opacity = 0.6 + Math.sin(gameTime * 2) * 0.05;
   frames++; fpsTime += dt;
   if (fpsTime >= 0.5) { fps = Math.round(frames / fpsTime); frames = 0; fpsTime = 0; }
@@ -2049,6 +2151,8 @@ function animate() {
   const eyeY = player.pos.y + 1.62;
   underwater = getBlock(Math.floor(player.pos.x), Math.floor(eyeY), Math.floor(player.pos.z)) === BLOCK.WATER;
   const bodyInWater = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.5), Math.floor(player.pos.z)) === BLOCK.WATER;
+  const feetWater = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.2), Math.floor(player.pos.z)) === BLOCK.WATER;
+  const inWater = bodyInWater || feetWater;
   tintEl.style.display = underwater ? 'block' : 'none';
   if (underwater) {
     scene.fog.near = 2; scene.fog.far = 26;
@@ -2063,9 +2167,9 @@ function animate() {
       player.vel.x = fx; player.vel.z = fz; player.vel.y = 0;
       if (keys.has('Space')) player.vel.y = FLY_SPEED;
       if (sprint) player.vel.y = -FLY_SPEED;
-    } else if (bodyInWater) {
+    } else if (inWater) {
       player.vel.x = fx * 0.7; player.vel.z = fz * 0.7;
-      player.vel.y -= GRAVITY * 0.25 * dt;
+      player.vel.y -= GRAVITY * 0.2 * dt;
       if (player.vel.y < -3) player.vel.y = -3;
       if (keys.has('Space')) player.vel.y = 5.5;
     } else {
@@ -2075,7 +2179,10 @@ function animate() {
     }
     const wasVy = player.vel.y;
     const res = moveEntity(player, dt, 0.3, 1.8);
-    if (res.landed && !player.fly && !bodyInWater && wasVy < -14) {
+    if ((res.blockedX || res.blockedZ) && inWater && keys.has('Space') && !player.fly) {
+      player.vel.y = Math.max(player.vel.y, 8);
+    }
+    if (res.landed && !player.fly && !inWater && wasVy < -14) {
       takeDamage(Math.round((-wasVy - 14) * 1.2));
     }
     if (player.pos.y < -20) {
@@ -2148,14 +2255,15 @@ const loaded = loadWorld();
 renderHotbar();
 updateHp();
 document.getElementById('loadTip').textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
-setLoading(0, 'Генерация мира...');
+setLoading(0, 'Добро пожаловать в игру!');
 const bootList = spiralCoords(Math.min(RENDER_DIST, 3));
 let bootI = 0;
 function bootStep() {
   if (bootI < bootList.length) {
     buildChunkMesh(bootList[bootI][0], bootList[bootI][1]);
     bootI++;
-    setLoading(Math.round(bootI / bootList.length * 100), 'Генерация мира...');
+    const p = Math.round(bootI / bootList.length * 100);
+    setLoading(p, stageText(p));
     setTimeout(bootStep, 30);
   } else {
     for (let i = 0; i < 12; i++) spawnAnimal();
