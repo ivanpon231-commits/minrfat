@@ -193,15 +193,16 @@ function makeAtlas() {
     const x = Math.floor(R(0, i, 900) * T), y = Math.floor(R(0, i, 901) * (T - 2));
     P(0, x, y, '#6fb250'); P(0, x, y + 1, '#5a9c3e');
   }
-  base(1, '#7b5638');
-  dither(1, '#6d4a2e', '#8a6242', 0.15);
+  base(1, '#7d5a3e');
+  dither(1, '#6f4e34', '#8a6648', 0.18);
   for (let x = 0; x < T; x++) {
-    const d = 3 + Math.floor(R(1, x, 500) * 3);
-    for (let y = 0; y < d; y++) P(1, x, y, y === d - 1 ? '#4c8a30' : '#58963a');
-    if (R(1, x, 501) < 0.3) P(1, x, d, '#4c8a30');
+    const r1 = R(1, x, 500);
+    const d = r1 < 0.2 ? 4 : r1 < 0.65 ? 3 : 2;
+    for (let y = 0; y < d; y++) P(1, x, y, y === d - 1 ? '#4a8034' : '#54903a');
+    if (R(1, x, 501) < 0.25) P(1, x, d, '#4a8034');
   }
-  base(2, '#7b5638');
-  dither(2, '#6d4a2e', '#8a6242', 0.2);
+  base(2, '#7d5a3e');
+  dither(2, '#6f4e34', '#8a6648', 0.18);
   for (let i = 0; i < 6; i++) {
     const x = Math.floor(R(2, i, 600) * (T - 2)), y = Math.floor(R(2, i, 601) * (T - 1));
     P(2, x, y, '#93724e'); P(2, x + 1, y, '#93724e');
@@ -572,8 +573,10 @@ function glowTexture(kind) {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   if (kind === 'sun') {
-    g.fillStyle = '#fff6cf';
-    g.fillRect(20, 20, 24, 24);
+    g.fillStyle = 'rgba(255,236,170,0.85)';
+    g.beginPath(); g.arc(32, 32, 16, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff8d8';
+    g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
   } else {
     g.fillStyle = '#dfe6f5';
     g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
@@ -585,9 +588,22 @@ function glowTexture(kind) {
   const t = new THREE.CanvasTexture(c);
   return t;
 }
-const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ map: glowTexture('sun'), transparent: true, fog: false, depthWrite: false }));
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.MeshBasicMaterial({ map: glowTexture('sun'), transparent: true, fog: false, depthWrite: false }));
 const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ map: glowTexture('moon'), transparent: true, fog: false, depthWrite: false }));
 scene.add(sunMesh); scene.add(moonMesh);
+
+const skyTop = new THREE.Color(0x4a90d9), skyBot = new THREE.Color(0xcfe8f7);
+const nightTop = new THREE.Color(0x04060f), nightBot = new THREE.Color(0x0d1430);
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color(0x4a90d9) }, bottom: { value: new THREE.Color(0xcfe8f7) } },
+  vertexShader: 'varying vec3 vP;\nvoid main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP;\nvoid main(){ float h = normalize(vP).y; gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.04, 0.42, h)), 1.0); }',
+  side: THREE.BackSide, depthWrite: false, fog: false
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(360, 24, 14), skyMat);
+skyDome.renderOrder = -1;
+skyDome.frustumCulled = false;
+scene.add(skyDome);
 
 const starGeo = new THREE.BufferGeometry();
 {
@@ -1521,12 +1537,14 @@ function animate() {
   const dayFactor = Math.max(0, Math.min(1, sunDir.y * 2.4 + 0.35));
   const brightness = 0.42 + 0.58 * dayFactor;
   const duskAmt = Math.max(0, 1 - Math.abs(sunDir.y) * 4) * (0.25 + 0.75 * dayFactor);
-  const sky = SKY_NIGHT.clone().lerp(SKY_DAY, dayFactor).lerp(SKY_DUSK, duskAmt * 0.65);
-  scene.background.copy(sky);
-  if (!underwater) scene.fog.color.copy(sky);
+  skyMat.uniforms.top.value.copy(nightTop).lerp(skyTop, dayFactor);
+  skyMat.uniforms.bottom.value.copy(nightBot).lerp(skyBot, dayFactor).lerp(SKY_DUSK, duskAmt * 0.45);
+  skyDome.position.copy(camera.position);
+  scene.background.copy(skyMat.uniforms.bottom.value);
+  if (!underwater) scene.fog.color.copy(skyMat.uniforms.bottom.value);
   chunkMaterial.color.setScalar(brightness);
   waterMaterial.color.setScalar(brightness);
-  cloudMat.opacity = 0.18 + 0.32 * dayFactor;
+  cloudMat.opacity = 0.32 + 0.4 * dayFactor;
   starMat.opacity = Math.max(0, 1 - dayFactor * 1.4);
   ambient.intensity = 0.55 + 0.35 * dayFactor;
   dirLight.intensity = 0.15 + 0.25 * dayFactor;
