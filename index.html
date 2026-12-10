@@ -46,11 +46,22 @@
   .loadbar { width: 360px; height: 16px; border: 2px solid #000; background: #2e2e2e; box-shadow: inset 2px 2px 0 rgba(0,0,0,0.5); margin: 16px auto 6px; }
   #loadBar { height: 100%; width: 0%; background: linear-gradient(#8ee05a, #4a8f3c); box-shadow: inset 0 2px 0 rgba(255,255,255,0.35); transition: width 0.12s; }
   .hidden { display: none !important; }
-  #invGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0; max-width: 600px; }
-  .icell { width: 72px; height: 74px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 9px; text-shadow: 1px 1px 2px #000; cursor: pointer; position: relative; background: rgba(255,255,255,0.06); }
-  .icell:hover { border-color: #fff; background: rgba(255,255,255,0.18); }
-  .icell .cnt { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: bold; }
-  .icell .swatch { width: 26px; height: 26px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.4); margin-bottom: 3px; }
+  .mcinv { background: #c6c6c6; border: 3px solid; border-color: #ffffff #555555 #555555 #ffffff; box-shadow: 0 0 0 3px #000, 0 10px 40px rgba(0,0,0,0.6); padding: 12px 14px 12px; image-rendering: pixelated; }
+  .mctabs { display: flex; justify-content: center; margin-bottom: -3px; }
+  .mctab { font-family: monospace; font-size: 13px; padding: 8px 18px 10px; margin: 0 2px; cursor: pointer; color: #3f3f3f; background: #c6c6c6; border: 3px solid; border-color: #ffffff #555555 #555555 #ffffff; border-bottom: none; position: relative; top: 3px; }
+  .mctab.sel { top: 0; padding-bottom: 13px; background: #dcdcdc; color: #1f1f1f; z-index: 1; }
+  .mctab:hover { background: #d8d8d8; }
+  #invGrid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 8px 0 10px; max-width: 492px; }
+  .mcslot { width: 40px; height: 40px; background: #8b8b8b; border: 2px solid; border-color: #373737 #ffffff #ffffff #373737; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; }
+  .mcslot:hover { background: #a8a8a8; }
+  .mcslot.empty { opacity: 0.35; }
+  .mcslot img { width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
+  .mcslot .cnt { position: absolute; right: 2px; bottom: 0; color: #fff; font-size: 13px; font-weight: bold; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
+  .mcslot .dmg { position: absolute; left: 2px; top: 0; color: #ffff55; font-size: 10px; font-weight: bold; text-shadow: 1px 1px 0 #3f3f3f; pointer-events: none; }
+  #invHotbar { display: flex; gap: 4px; justify-content: center; padding: 8px 0 2px; border-top: 2px solid #373737; margin-top: 4px; }
+  #invHotbar .mcslot.sel { outline: 3px solid #fff; outline-offset: -1px; background: #a0a0a0; }
+  #invTip { position: fixed; display: none; z-index: 40; pointer-events: none; background: rgba(16, 0, 16, 0.94); border: 2px solid #2d0a63; box-shadow: 0 0 0 2px rgba(16, 0, 16, 0.94); color: #fff; font-size: 13px; padding: 5px 9px; white-space: pre; }
+  #invTip .tipsub { color: #a8a8a8; font-size: 11px; }
   #toast { position: fixed; right: 14px; bottom: 14px; background: rgba(0,0,0,0.78); color: #fff; font-size: 13px; padding: 10px 16px; border: 2px solid #555; border-radius: 4px; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 20; text-shadow: 1px 1px 2px #000; }
   .loadwelcome { color: #ffff55; font-size: 20px; text-shadow: 2px 2px 0 #444400; margin: 2px 0 8px; }
   #loadBlock { width: 96px; height: 96px; image-rendering: pixelated; margin: 4px auto 10px; display: block; }
@@ -102,18 +113,20 @@
 </div>
 
 <div id="inv" class="overlay hidden">
-  <div class="panel">
-    <h1 style="font-size:22px">ИНВЕНТАРЬ</h1>
-    <div class="tabs">
-      <button class="tabbtn sel" id="tabBlocks">Блоки</button>
-      <button class="tabbtn" id="tabWeapons">Оружие</button>
-      <button class="tabbtn" id="tabTools">Инструменты</button>
-      <button class="tabbtn" id="tabFood">Еда</button>
+  <div class="mcinv">
+    <div class="mctabs">
+      <button class="mctab sel" id="tabBlocks">Блоки</button>
+      <button class="mctab" id="tabWeapons">Оружие</button>
+      <button class="mctab" id="tabTools">Инструменты</button>
+      <button class="mctab" id="tabFood">Еда</button>
     </div>
-    <p id="invHint" style="color:#bbb;font-size:12px;margin:4px 0"></p>
+    <p id="invHint" style="color:#3f3f3f;font-size:12px;margin:6px 0 2px;text-align:center"></p>
     <div id="invGrid"></div>
-    <button id="invCraft" class="btn">Верстак (C)</button>
-    <button id="invClose" class="btn">Закрыть (E)</button>
+    <div id="invHotbar"></div>
+    <div style="text-align:center;margin-top:10px">
+      <button id="invCraft" class="btn">Верстак (C)</button>
+      <button id="invClose" class="btn">Закрыть (E)</button>
+    </div>
   </div>
 </div>
 
@@ -166,6 +179,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="invTip"></div>
 
 <div id="load" class="overlay">
   <div class="mcpanel">
@@ -724,17 +738,22 @@ function toolIcon(id) {
   const kind = ITEM_KIND[id];
   if (kind === 'pick') {
     g.fillRect(-17, -22, 34, 5);
-    g.fillRect(-20, -19, 5, 4);
-    g.fillRect(15, -19, 5, 4);
+    g.fillRect(-21, -20, 5, 3);
+    g.fillRect(-24, -17, 4, 3);
+    g.fillRect(16, -20, 5, 3);
+    g.fillRect(20, -17, 4, 3);
     g.fillStyle = 'rgba(255,255,255,0.3)';
     g.fillRect(-17, -22, 34, 2);
   } else if (kind === 'axe') {
     g.fillRect(-4, -24, 14, 14);
-    g.fillRect(-9, -20, 6, 9);
+    g.fillRect(-8, -27, 9, 4);
+    g.fillRect(-8, -7, 9, 4);
+    g.fillRect(-11, -20, 5, 10);
     g.fillStyle = 'rgba(255,255,255,0.3)';
     g.fillRect(-4, -24, 14, 3);
   } else {
     g.fillRect(-6, -24, 12, 13);
+    g.fillRect(-4, -27, 8, 3);
     g.fillStyle = 'rgba(255,255,255,0.3)';
     g.fillRect(-6, -24, 12, 3);
   }
@@ -765,6 +784,10 @@ function foodIcon(id) {
     g.fillRect(9, 30, 30, 4);
     g.fillStyle = '#8a5030';
     g.fillRect(14, 24, 4, 3); g.fillRect(24, 22, 4, 3); g.fillRect(32, 25, 4, 3);
+    g.fillStyle = '#f2ead8';
+    g.fillRect(5, 21, 5, 10); g.fillRect(38, 21, 5, 10);
+    g.fillStyle = '#d8ccb2';
+    g.fillRect(5, 21, 5, 3); g.fillRect(38, 21, 5, 3);
   }
   iconCache[id] = c.toDataURL();
   return iconCache[id];
@@ -1154,41 +1177,81 @@ function makeHeldBlock(id) {
   return new THREE.Mesh(geo, chunkMaterial);
 }
 function makeHeldSword(id) {
-  const mat = new THREE.MeshLambertMaterial({ color: ITEM_COLORS[id] });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x4a3a26 });
+  const base = new THREE.Color(ITEM_COLORS[id]);
+  const mat = new THREE.MeshLambertMaterial({ color: base });
+  const light = new THREE.MeshLambertMaterial({ color: base.clone().lerp(new THREE.Color(0xffffff), 0.45) });
+  const guard = new THREE.MeshLambertMaterial({ color: 0x5a4326 });
+  const wrap = new THREE.MeshLambertMaterial({ color: 0x3a2c1c });
   const g = new THREE.Group();
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), mat);
-  blade.position.y = 0.38; g.add(blade);
-  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.06), mat);
-  tip.position.set(0.035, 0.7, 0); tip.rotation.z = -0.7; g.add(tip);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.07), dark);
-  guard.position.y = 0.09; g.add(guard);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), dark);
-  handle.position.y = -0.03; g.add(handle);
+  const seg = (w, h, y) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.85), mat);
+    b.position.y = y; g.add(b);
+  };
+  seg(0.085, 0.16, 0.3);
+  seg(0.07, 0.16, 0.45);
+  seg(0.055, 0.16, 0.59);
+  seg(0.04, 0.14, 0.72);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.12, 0.028), mat);
+  tip.position.set(0.02, 0.84, 0); tip.rotation.z = -0.5; g.add(tip);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.52, 0.03), light);
+  edge.position.set(0.036, 0.5, 0); g.add(edge);
+  const gu = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.07), guard);
+  gu.position.y = 0.2; g.add(gu);
+  const gu2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.075), guard);
+  gu2.position.y = 0.16; g.add(gu2);
+  const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.05), wrap);
+  h1.position.y = 0.115; g.add(h1);
+  const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.055), guard);
+  h2.position.y = 0.045; g.add(h2);
+  const pom = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), guard);
+  pom.position.y = -0.005; g.add(pom);
   g.rotation.z = 0.5;
   return g;
 }
 function makeHeldTool(id) {
-  const mat = new THREE.MeshLambertMaterial({ color: ITEM_COLORS[id] });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x4a3a26 });
+  const base = new THREE.Color(ITEM_COLORS[id]);
+  const mat = new THREE.MeshLambertMaterial({ color: base });
+  const lightM = new THREE.MeshLambertMaterial({ color: base.clone().lerp(new THREE.Color(0xffffff), 0.4) });
+  const darkM = new THREE.MeshLambertMaterial({ color: 0x4a3a26 });
+  const woodM = new THREE.MeshLambertMaterial({ color: 0x6d4b2c });
   const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), dark);
-  handle.position.y = 0.1; g.add(handle);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.05), woodM);
+  handle.position.y = 0.05; g.add(handle);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), darkM);
+  grip.position.y = -0.2; g.add(grip);
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), darkM);
+  collar.position.y = 0.36; g.add(collar);
   const kind = ITEM_KIND[id];
   if (kind === 'pick') {
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.07), mat);
-    head.position.y = 0.42; g.add(head);
-    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.07), mat);
-    e1.position.set(-0.29, 0.36, 0); e1.rotation.z = 0.6; g.add(e1);
-    const e2 = e1.clone(); e2.position.x = 0.29; e2.rotation.z = -0.6; g.add(e2);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.07), mat);
+    head.position.y = 0.46; g.add(head);
+    const arms = [[-0.19, 0.44, 0.35], [-0.32, 0.4, 0.7], [0.19, 0.44, -0.35], [0.32, 0.4, -0.7]];
+    arms.forEach(([x, y, rz]) => {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.06), mat);
+      a.position.set(x, y, 0); a.rotation.z = rz; g.add(a);
+    });
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.05), lightM);
+    t1.position.set(-0.39, 0.34, 0); t1.rotation.z = 0.9; g.add(t1);
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.05), lightM);
+    t2.position.set(0.39, 0.34, 0); t2.rotation.z = -0.9; g.add(t2);
   } else if (kind === 'axe') {
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.07), mat);
-    head.position.set(-0.1, 0.42, 0); g.add(head);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.07), mat);
-    edge.position.set(-0.22, 0.42, 0); g.add(edge);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.07), mat);
+    neck.position.y = 0.42; g.add(neck);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.06), mat);
+    blade.position.set(-0.11, 0.46, 0); g.add(blade);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.06), mat);
+    top.position.set(-0.09, 0.6, 0); top.rotation.z = 0.25; g.add(top);
+    const bot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.06), mat);
+    bot.position.set(-0.09, 0.32, 0); bot.rotation.z = -0.25; g.add(bot);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.065), lightM);
+    edge.position.set(-0.2, 0.46, 0); g.add(edge);
   } else {
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.05), mat);
-    head.position.set(0, 0.48, 0); g.add(head);
+    const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.05), mat);
+    scoop.position.y = 0.5; g.add(scoop);
+    const scoopTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.05), lightM);
+    scoopTip.position.y = 0.62; g.add(scoopTip);
+    const socket = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.055), mat);
+    socket.position.y = 0.38; g.add(socket);
   }
   g.rotation.z = 0.45;
   return g;
@@ -1196,14 +1259,39 @@ function makeHeldTool(id) {
 function makeHeldFood(id) {
   if (id === 140) {
     const g = new THREE.Group();
-    const apple = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshLambertMaterial({ color: 0xd43a2e }));
-    g.add(apple);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.05), new THREE.MeshLambertMaterial({ color: 0x4a8f3c }));
-    leaf.position.y = 0.14; g.add(leaf);
+    const red = new THREE.MeshLambertMaterial({ color: 0xd43a2e });
+    const redL = new THREE.MeshLambertMaterial({ color: 0xf06a54 });
+    const a1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), red);
+    a1.scale.set(1, 0.92, 0.92); g.add(a1);
+    const a2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), red);
+    a2.position.set(0.06, 0.04, 0.02); g.add(a2);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), redL);
+    shine.position.set(-0.05, 0.05, 0.06); g.add(shine);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.09, 0.025), new THREE.MeshLambertMaterial({ color: 0x5a3a20 }));
+    stem.position.y = 0.13; stem.rotation.z = 0.25; g.add(stem);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.05), new THREE.MeshLambertMaterial({ color: 0x4a8f3c }));
+    leaf.position.set(0.06, 0.16, 0); leaf.rotation.z = 0.5; g.add(leaf);
     return g;
   }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.18), new THREE.MeshLambertMaterial({ color: 0xc98a5a }));
-  return m;
+  const g = new THREE.Group();
+  const meat = new THREE.MeshLambertMaterial({ color: 0xc98a5a });
+  const fat = new THREE.MeshLambertMaterial({ color: 0xe8b282 });
+  const crust = new THREE.MeshLambertMaterial({ color: 0xa5683e });
+  const bone = new THREE.MeshLambertMaterial({ color: 0xf2ead8 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.2), meat);
+  g.add(body);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.2), fat);
+  top.position.y = 0.095; g.add(top);
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.2), crust);
+  bottom.position.y = -0.095; g.add(bottom);
+  for (let i = 0; i < 3; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.21), crust);
+    s.position.x = -0.09 + i * 0.09; g.add(s);
+  }
+  const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), bone);
+  b1.position.set(-0.19, 0, 0); g.add(b1);
+  const b2 = b1.clone(); b2.position.x = 0.19; g.add(b2);
+  return g;
 }
 function updateHeld() {
   if (heldMesh) {
@@ -1694,6 +1782,8 @@ function selectSlot(i) { selected = i; renderHotbar(); }
 
 let invOpen = false;
 const invGridEl = document.getElementById('invGrid');
+const invHotbarEl = document.getElementById('invHotbar');
+const invTipEl = document.getElementById('invTip');
 let invTab = 'blocks';
 const TAB_BUTTONS = { blocks: 'tabBlocks', weapons: 'tabWeapons', tools: 'tabTools', food: 'tabFood' };
 function selectTab(t) {
@@ -1706,6 +1796,38 @@ function selectTab(t) {
 Object.keys(TAB_BUTTONS).forEach((k) => {
   document.getElementById(TAB_BUTTONS[k]).addEventListener('click', () => selectTab(k));
 });
+function itemName(id) { return id >= 100 ? ITEM_NAMES[id] : BLOCK_NAMES[id]; }
+function tipSub(id) {
+  if (id >= 100) {
+    if (ITEM_KIND[id] === 'food') return '+' + FOOD_VALUE[id] + ' сытости';
+    return 'Урон ' + ITEM_DMG[id];
+  }
+  return 'Блок';
+}
+function showTip(id, x, y) {
+  invTipEl.innerHTML = '<b>' + itemName(id) + '</b>\n<span class="tipsub">' + tipSub(id) + '</span>';
+  invTipEl.style.display = 'block';
+  const r = invTipEl.getBoundingClientRect();
+  invTipEl.style.left = Math.min(x + 14, window.innerWidth - r.width - 8) + 'px';
+  invTipEl.style.top = Math.min(y + 12, window.innerHeight - r.height - 8) + 'px';
+}
+function hideTip() { invTipEl.style.display = 'none'; }
+function makeSlot(id, onClick) {
+  const isItem = id >= 100;
+  const n = isItem ? (itemInv[id] || 0) : (inv[id] || 0);
+  const d = document.createElement('div');
+  d.className = 'mcslot' + (player.mode === 'survival' && n <= 0 ? ' empty' : '');
+  let cnt = '';
+  if (player.mode === 'survival' && n > 0) cnt = '<span class="cnt">' + n + '</span>';
+  let dmg = '';
+  if (isItem && ITEM_KIND[id] !== 'food') dmg = '<span class="dmg">' + ITEM_DMG[id] + '</span>';
+  d.innerHTML = '<img src="' + iconOf(id) + '">' + cnt + dmg;
+  d.addEventListener('click', onClick);
+  d.addEventListener('mouseenter', (e) => showTip(id, e.clientX, e.clientY));
+  d.addEventListener('mousemove', (e) => showTip(id, e.clientX, e.clientY));
+  d.addEventListener('mouseleave', hideTip);
+  return d;
+}
 function renderInv() {
   invGridEl.innerHTML = '';
   const hints = {
@@ -1721,25 +1843,22 @@ function renderInv() {
   else if (invTab === 'tools') ids = RECIPES.filter((r) => ITEM_KIND[r.out] !== 'sword' && ITEM_KIND[r.out] !== 'food').map((r) => r.out);
   else ids = [140, 141];
   ids.forEach((id) => {
-    const isItem = id >= 100;
-    const d = document.createElement('div');
-    d.className = 'icell';
-    let cnt = '';
-    if (player.mode === 'survival') {
-      const n = isItem ? (itemInv[id] || 0) : (inv[id] || 0);
-      cnt = '<span class="cnt">' + n + '</span>';
-    }
-    let extra = '';
-    if (invTab === 'food' && player.mode === 'survival') extra = '<span style="position:absolute;top:2px;left:4px;font-size:9px;color:#ffd54f">+' + FOOD_VALUE[id] + '</span>';
-    if ((invTab === 'weapons' || invTab === 'tools') && ITEM_DMG[id]) extra = '<span style="position:absolute;top:2px;left:4px;font-size:9px;color:#eee">' + ITEM_DMG[id] + ' урон</span>';
-    d.innerHTML = '<span class="swatch" style="background-color:' + (isItem ? ITEM_COLORS[id] : BLOCK_COLORS[id]) + ';background-image:url(' + iconOf(id) + ');background-size:contain;background-repeat:no-repeat;background-position:center"></span>' +
-      '<span>' + (isItem ? ITEM_NAMES[id] : BLOCK_NAMES[id]) + '</span>' + cnt + extra;
-    d.addEventListener('click', () => {
-      if (player.mode === 'survival' && isItem && !(itemInv[id] > 0)) return;
+    invGridEl.appendChild(makeSlot(id, () => {
+      if (player.mode === 'survival' && id >= 100 && !(itemInv[id] > 0)) return;
       hotbar[selected] = id;
       renderHotbar();
+      renderInv();
+    }));
+  });
+  invHotbarEl.innerHTML = '';
+  hotbar.forEach((b, i) => {
+    const d = makeSlot(b, () => {
+      selected = i;
+      renderHotbar();
+      renderInv();
     });
-    invGridEl.appendChild(d);
+    if (i === selected) d.classList.add('sel');
+    invHotbarEl.appendChild(d);
   });
 }
 function openInv() {
@@ -1750,6 +1869,7 @@ function openInv() {
 }
 function closeInv() {
   invOpen = false;
+  hideTip();
   invEl.classList.add('hidden');
   canvas.requestPointerLock();
 }
