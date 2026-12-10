@@ -99,7 +99,7 @@
 const CHUNK = 16, WORLD_H = 64, SEA = 12;
 const RENDER_DIST = 4;
 const GRAVITY = 28, JUMP = 9, SPEED = 5.5, SPRINT = 8.5, FLY_SPEED = 13;
-const DAY_LENGTH = 600;
+const DAY_LENGTH = 1200;
 const SAVE_KEY = "minrfat_world_v2";
 
 const BLOCK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5, SAND:6, PLANK:7, BEDROCK:8, COAL:9, IRON:10, WATER:11, CACTUS:12, GLASS:13, BRICKS:14, GLOWSTONE:15, WOOL_W:16, WOOL_R:17, WOOL_B:18, SNOW:19 };
@@ -151,7 +151,10 @@ function fbm2(x, z) {
 function heightAt(x, z) {
   const cont = fbm2(x * 0.008 + 3000, z * 0.008 + 3000);
   const hills = fbm2(x * 0.03 + 900, z * 0.03 + 900);
-  return Math.floor(2 + cont * 24 + hills * 8);
+  const mtn = fbm2(x * 0.011 + 7777, z * 0.011 + 7777);
+  let h = 2 + cont * 24 + hills * 8;
+  if (mtn > 0.58) h += (mtn - 0.58) * 90;
+  return Math.floor(Math.min(h, WORLD_H - 12));
 }
 function biomeAt(x, z) {
   const b = fbm2(x * 0.015 + 700, z * 0.015 + 700);
@@ -365,7 +368,7 @@ function ensureChunkData(cx, cz) {
       const beach = h <= SEA + 1;
       for (let y = 0; y <= h; y++) {
         let b = BLOCK.STONE;
-        if (y === h) b = (beach || biomeAt(wx, wz) === 'desert') ? BLOCK.SAND : BLOCK.GRASS;
+        if (y === h) b = h > 34 ? BLOCK.SNOW : (beach || biomeAt(wx, wz) === 'desert') ? BLOCK.SAND : BLOCK.GRASS;
         else if (y >= h - 3) b = beach ? BLOCK.SAND : BLOCK.DIRT;
         if (b === BLOCK.STONE) {
           if (y < 40 && hash3(wx, y, wz) < 0.012) b = BLOCK.COAL;
@@ -820,13 +823,59 @@ function rayAABB(o, d, min, max) {
 }
 
 const zombies = [];
-const zSkin = 0x4e7a3a, zShirt = 0x2e8b8b, zPants = 0x35406b;
 function makeZombieMesh() {
   const group = new THREE.Group();
-  const matSkin = new THREE.MeshLambertMaterial({ color: zSkin });
-  const matShirt = new THREE.MeshLambertMaterial({ color: zShirt });
-  const matPants = new THREE.MeshLambertMaterial({ color: zPants });
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), matSkin);
+  const zSkin = makeMobTexture((g) => {
+    g.fillStyle = '#4e7a3a'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 31 + 91, y * 17);
+      if (r < 0.12) { g.fillStyle = '#446a32'; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.9) { g.fillStyle = '#5a8a44'; g.fillRect(x, y, 1, 1); }
+    }
+  });
+  const zHair = makeMobTexture((g) => {
+    g.fillStyle = '#3e6330'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 23 + 313, y * 19);
+      if (r < 0.2) { g.fillStyle = '#355729'; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.85) { g.fillStyle = '#4a7238'; g.fillRect(x, y, 1, 1); }
+    }
+  });
+  const zFace = makeMobTexture((g) => {
+    g.fillStyle = '#4e7a3a'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#3e6330'; g.fillRect(0, 0, 16, 3);
+    for (let x = 0; x < 16; x++) if (hash2(x, 555) < 0.5) g.fillRect(x, 3, 1, 1);
+    g.fillStyle = '#0a0a0a'; g.fillRect(3, 6, 3, 2); g.fillRect(10, 6, 3, 2);
+    g.fillStyle = '#1c2e14'; g.fillRect(4, 6, 1, 1); g.fillRect(11, 6, 1, 1);
+    g.fillStyle = '#2a3a20'; g.fillRect(7, 9, 2, 2);
+    g.fillStyle = '#1a2412'; g.fillRect(5, 12, 6, 1);
+    g.fillStyle = '#3e6330'; g.fillRect(6, 11, 4, 1);
+  });
+  const zShirt = makeMobTexture((g) => {
+    g.fillStyle = '#2e8b8b'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 41 + 77, y * 13);
+      if (r < 0.15) { g.fillStyle = '#277878'; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.88) { g.fillStyle = '#37a0a0'; g.fillRect(x, y, 1, 1); }
+    }
+    g.fillStyle = '#256e6e'; g.fillRect(0, 0, 16, 1);
+    g.fillRect(7, 0, 2, 6);
+  });
+  const zPants = makeMobTexture((g) => {
+    g.fillStyle = '#35406b'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 27 + 141, y * 29);
+      if (r < 0.14) { g.fillStyle = '#2c3660'; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.9) { g.fillStyle = '#3e4c7e'; g.fillRect(x, y, 1, 1); }
+    }
+    g.fillStyle = '#232a4a'; g.fillRect(0, 13, 16, 3);
+  });
+  const matSkin = new THREE.MeshLambertMaterial({ map: zSkin });
+  const matHair = new THREE.MeshLambertMaterial({ map: zHair });
+  const matFace = new THREE.MeshLambertMaterial({ map: zFace });
+  const matShirt = new THREE.MeshLambertMaterial({ map: zShirt });
+  const matPants = new THREE.MeshLambertMaterial({ map: zPants });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), [matSkin, matSkin, matHair, matSkin, matFace, matSkin]);
   head.position.y = 1.75; group.add(head);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.25), matShirt);
   body.position.y = 1.125; group.add(body);
@@ -840,7 +889,7 @@ function makeZombieMesh() {
   const legL = limb(matPants, 0.24, 0.75); legL.position.set(-0.13, 0.75, 0);
   const legR = limb(matPants, 0.24, 0.75); legR.position.set(0.13, 0.75, 0);
   group.add(armL); group.add(armR); group.add(legL); group.add(legR);
-  group.userData = { armL, armR, legL, legR, mats: [matSkin, matShirt, matPants] };
+  group.userData = { armL, armR, legL, legR, mats: [matSkin, matHair, matFace, matShirt, matPants] };
   return group;
 }
 
@@ -1056,33 +1105,92 @@ function updateAnimals(dt, dayFactor) {
   }
 }
 
-function makeFaceTexture() {
-  const c = document.createElement('canvas');
-  c.width = 16; c.height = 16;
-  const g = c.getContext('2d');
-  g.fillStyle = '#f5c9a2'; g.fillRect(0, 0, 16, 16);
-  g.fillStyle = '#ffffff'; g.fillRect(3, 5, 3, 3); g.fillRect(10, 5, 3, 3);
-  g.fillStyle = '#3a6ae0'; g.fillRect(4, 6, 2, 2); g.fillRect(11, 6, 2, 2);
-  g.fillStyle = '#f0a8a0'; g.fillRect(2, 9, 2, 2); g.fillRect(12, 9, 2, 2);
-  g.fillStyle = '#c48a62';
-  g.fillRect(5, 11, 6, 1); g.fillRect(4, 10, 1, 1); g.fillRect(11, 10, 1, 1);
-  g.fillStyle = '#6b4a2a'; g.fillRect(0, 0, 16, 3);
-  for (let x = 0; x < 16; x++) if (hash2(x, 4242) < 0.5) g.fillRect(x, 3, 1, 1);
-  const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  return tex;
-}
-
 let playerModel = null;
 function makePlayerMesh() {
   const group = new THREE.Group();
-  const matSkin = new THREE.MeshLambertMaterial({ color: 0xf5c9a2 });
-  const matShirt = new THREE.MeshLambertMaterial({ color: 0x3aa7a0 });
-  const matPants = new THREE.MeshLambertMaterial({ color: 0x3a5a9a });
-  const matFace = new THREE.MeshLambertMaterial({ map: makeFaceTexture() });
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), [matSkin, matSkin, matSkin, matSkin, matSkin, matFace]);
+  const HAIR = '#3b2a1a', HAIR_D = '#2e2013';
+  const SKIN = '#c68e63', SKIN_D = '#b57d54', SKIN_L = '#d49b71';
+  const SHIRT = '#0b9d9d', SHIRT_D = '#097f7f', SHIRT_L = '#12b5b5';
+  const PANTS = '#3d3d9c', PANTS_D = '#32328a';
+  const shoes = (g, top) => {
+    g.fillStyle = PANTS; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 27 + 141, y * 29);
+      if (r < 0.14) { g.fillStyle = PANTS_D; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.9) { g.fillStyle = '#4646ad'; g.fillRect(x, y, 1, 1); }
+    }
+    g.fillStyle = '#565656'; g.fillRect(0, 12, 16, 4);
+    g.fillStyle = '#464646'; g.fillRect(0, 12, 16, 1);
+    if (top) { g.fillStyle = PANTS_D; g.fillRect(0, 0, 16, 2); }
+  };
+  const texSkin = makeMobTexture((g) => {
+    g.fillStyle = SKIN; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 31 + 7, y * 17);
+      if (r < 0.1) { g.fillStyle = SKIN_D; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.92) { g.fillStyle = SKIN_L; g.fillRect(x, y, 1, 1); }
+    }
+  });
+  const texFace = makeMobTexture((g) => {
+    g.fillStyle = SKIN; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = HAIR; g.fillRect(0, 0, 16, 4);
+    for (let x = 0; x < 16; x++) if (hash2(x, 909) < 0.55) g.fillRect(x, 4, 1, 1);
+    g.fillStyle = HAIR_D; g.fillRect(0, 0, 16, 1);
+    g.fillStyle = '#4a3520'; g.fillRect(2, 5, 4, 1); g.fillRect(10, 5, 4, 1);
+    g.fillStyle = '#ffffff'; g.fillRect(3, 6, 3, 2); g.fillRect(10, 6, 3, 2);
+    g.fillStyle = '#4a3acd'; g.fillRect(4, 6, 2, 2); g.fillRect(10, 6, 2, 2);
+    g.fillStyle = '#a5714b'; g.fillRect(7, 8, 2, 3);
+    g.fillStyle = '#8a5040'; g.fillRect(5, 12, 6, 1);
+    g.fillStyle = SKIN_D; g.fillRect(5, 11, 1, 1); g.fillRect(10, 11, 1, 1);
+  });
+  const texHairTop = makeMobTexture((g) => {
+    g.fillStyle = HAIR; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 23 + 51, y * 11);
+      if (r < 0.18) { g.fillStyle = HAIR_D; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.88) { g.fillStyle = '#4a3826'; g.fillRect(x, y, 1, 1); }
+    }
+  });
+  const texSide = makeMobTexture((g) => {
+    g.fillStyle = SKIN; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = HAIR; g.fillRect(0, 0, 16, 4);
+    for (let x = 0; x < 16; x++) if (hash2(x, 311) < 0.5) g.fillRect(x, 4, 1, 1);
+    g.fillStyle = SKIN_D; g.fillRect(0, 15, 16, 1);
+  });
+  const texBack = makeMobTexture((g) => {
+    g.fillStyle = SKIN; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = HAIR; g.fillRect(0, 0, 16, 6);
+    for (let y = 6; y < 8; y++) for (let x = 0; x < 16; x++) if (hash2(x, y + 61) < 0.4) { g.fillStyle = HAIR; g.fillRect(x, y, 1, 1); }
+  });
+  const texShirt = makeMobTexture((g) => {
+    g.fillStyle = SHIRT; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 41 + 77, y * 13);
+      if (r < 0.13) { g.fillStyle = SHIRT_D; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.9) { g.fillStyle = SHIRT_L; g.fillRect(x, y, 1, 1); }
+    }
+    g.fillStyle = SHIRT_D; g.fillRect(0, 0, 16, 1);
+  });
+  const texArm = makeMobTexture((g) => {
+    g.fillStyle = SKIN; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const r = hash2(x + y * 31 + 7, y * 17);
+      if (r < 0.1) { g.fillStyle = SKIN_D; g.fillRect(x, y, 1, 1); }
+      else if (r > 0.92) { g.fillStyle = SKIN_L; g.fillRect(x, y, 1, 1); }
+    }
+    g.fillStyle = SHIRT; g.fillRect(0, 0, 16, 5);
+    g.fillStyle = SHIRT_D; g.fillRect(0, 4, 16, 1);
+  });
+  const texPants = makeMobTexture((g) => shoes(g, false));
+  const matSkin = new THREE.MeshLambertMaterial({ map: texSkin });
+  const matFace = new THREE.MeshLambertMaterial({ map: texFace });
+  const matHairTop = new THREE.MeshLambertMaterial({ map: texHairTop });
+  const matSide = new THREE.MeshLambertMaterial({ map: texSide });
+  const matBack = new THREE.MeshLambertMaterial({ map: texBack });
+  const matShirt = new THREE.MeshLambertMaterial({ map: texShirt });
+  const matArm = new THREE.MeshLambertMaterial({ map: texArm });
+  const matPants = new THREE.MeshLambertMaterial({ map: texPants });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), [matSide, matSide, matHairTop, matSkin, matBack, matFace]);
   head.position.y = 1.62; group.add(head);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.68, 0.28), matShirt);
   body.position.y = 1.03; group.add(body);
@@ -1094,8 +1202,8 @@ function makePlayerMesh() {
     group.add(m);
     return m;
   }
-  const armL = limb(matSkin, 0.2, 0.62, -0.35, 1.34);
-  const armR = limb(matSkin, 0.2, 0.62, 0.35, 1.34);
+  const armL = limb(matArm, 0.2, 0.62, -0.35, 1.34);
+  const armR = limb(matArm, 0.2, 0.62, 0.35, 1.34);
   const legL = limb(matPants, 0.22, 0.68, -0.13, 0.68);
   const legR = limb(matPants, 0.22, 0.68, 0.13, 0.68);
   group.userData = { armL, armR, legL, legR };
@@ -1470,6 +1578,7 @@ function animate() {
     infoEl.textContent =
       'FPS: ' + fps + '\n' +
       'XYZ: ' + player.pos.x.toFixed(1) + ' / ' + player.pos.y.toFixed(1) + ' / ' + player.pos.z.toFixed(1) + '\n' +
+      'Сид: ' + SEED + '\n' +
       'Режим: ' + (player.mode === 'creative' ? 'творческий' : 'выживание') +
       (player.fly ? ' (полёт)' : '') + '\n' +
       'Время: ' + (dayFactor > 0.5 ? '☀ день' : '🌙 ночь');
