@@ -77,7 +77,8 @@ kmQq7cIDMa9jNi+8xVYyqp/6NBzoYjoCABhZmw4YaGCNpULXTq2Cu1hwzS2565SEyNsEEju8xpKTJXd1
 zdIuaPBb+aDxeqAhVO65qFiuaBY6omEa2aq34AbDo26Q7rNjOY8dHn8dC9wtpfvxAFcdLDYhBF3im1NkmKlrv6f17tvv3b836Y7j0fSh+AXyL/j3ZHrWf/je/wetDWNLGAMDAA==
 `;
 const EXPECT = 68136;
-const RAW = 197400;
+const RAW = 193807;
+const PART1 = 36000;
 const TAIL = '</html>\n';
 function pad(s){ const m = s.length % 4; return m === 3 ? s + '=' : m === 2 ? s + '==' : s; }
 function bytes(s){ try { return Uint8Array.from(atob(s), function(c){ return c.charCodeAt(0); }); } catch(e){ return null; } }
@@ -108,7 +109,12 @@ if (clean.length !== EXPECT) {
     document.open(); document.write(t); document.close();
     return;
   }
-  document.body.textContent = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов. Скопируйте файл из чата ЦЕЛИКОМ (с самой первой строки до последней) и вставьте заново.';
+  let msg;
+  if (clean.length < PART1) msg = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов. Вставьте в файл ОБЕ части из чата подряд: Ctrl+A, вставить часть 1, сразу вставить часть 2, сохранить.';
+  else if (clean.length >= EXPECT - 200) msg = 'Похоже, при вставке потерялись символы в середине файла (получено ' + clean.length + ' из ' + EXPECT + '). Вставьте заново: Ctrl+A, часть 1, сразу часть 2.';
+  else if (clean.length < EXPECT) msg = 'Вставлена только часть 1 (' + clean.length + ' из ' + EXPECT + ' символов). Откройте файл снова, нажмите Ctrl+End, допишите в конец часть 2 из чата и сохраните.';
+  else msg = 'Ошибка вставки: получено ' + clean.length + ' из ' + EXPECT + ' символов, восстановить не удалось. Вставьте обе части из чата заново: Ctrl+A, часть 1, сразу часть 2.';
+  document.body.textContent = msg;
 })();
 })();
 </script>
