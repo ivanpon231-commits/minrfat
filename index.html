@@ -25,7 +25,7 @@
   #tint { position: fixed; inset: 0; background: rgba(20,60,160,0.35); display: none; pointer-events: none; z-index: 2; }
   #flash { position: fixed; inset: 0; background: rgba(255,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.4s; z-index: 2; }
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; color: #fff; z-index: 10; }
-  .panel { text-align: center; max-width: 620px; padding: 24px; }
+  .panel { text-align: center; max-width: 660px; padding: 24px; }
   .panel h1 { letter-spacing: 3px; margin: 0 0 8px; }
   .panel table { margin: 10px auto; border-spacing: 14px 3px; font-size: 13px; color: #ddd; }
   .panel td:first-child { text-align: right; font-weight: bold; color: #fff; }
@@ -34,6 +34,11 @@
   .btn.gray { background: #555; } .btn.gray:hover { background: #666; }
   #death .panel h1 { color: #e53935; }
   .hidden { display: none !important; }
+  #invGrid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0; max-width: 600px; }
+  .icell { width: 72px; height: 74px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 9px; text-shadow: 1px 1px 2px #000; cursor: pointer; position: relative; background: rgba(255,255,255,0.06); }
+  .icell:hover { border-color: #fff; background: rgba(255,255,255,0.18); }
+  .icell .cnt { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: bold; }
+  .icell .swatch { width: 26px; height: 26px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.4); margin-bottom: 3px; }
 </style>
 </head>
 <body>
@@ -56,9 +61,11 @@
       <tr><td>Пробел</td><td>прыжок / плыть вверх</td></tr>
       <tr><td>Shift</td><td>ускорение / плыть вниз</td></tr>
       <tr><td>F</td><td>полёт (в творческом режиме)</td></tr>
-      <tr><td>ЛКМ</td><td>ломать блок / бить зомби</td></tr>
+      <tr><td>E</td><td>инвентарь (все блоки)</td></tr>
+      <tr><td>F5 / V</td><td>вид от третьего лица</td></tr>
+      <tr><td>ЛКМ</td><td>ломать блок / бить моба</td></tr>
       <tr><td>ПКМ</td><td>поставить блок</td></tr>
-      <tr><td>1–8 / колесо</td><td>выбор блока</td></tr>
+      <tr><td>1–8 / колесо</td><td>выбор слота</td></tr>
       <tr><td>G</td><td>творческий / выживание</td></tr>
       <tr><td>Esc</td><td>меню</td></tr>
     </table>
@@ -66,6 +73,15 @@
     <button id="saveBtn" class="btn gray">Сохранить мир</button>
     <button id="modeBtn" class="btn gray">Режим: творческий</button>
     <button id="newBtn" class="btn gray">Новый мир</button>
+  </div>
+</div>
+
+<div id="inv" class="overlay hidden">
+  <div class="panel">
+    <h1 style="font-size:22px">ИНВЕНТАРЬ</h1>
+    <p id="invHint" style="color:#bbb;font-size:12px;margin:4px 0"></p>
+    <div id="invGrid"></div>
+    <button id="invClose" class="btn">Закрыть (E)</button>
   </div>
 </div>
 
@@ -84,14 +100,15 @@ const CHUNK = 16, WORLD_H = 64, SEA = 12;
 const RENDER_DIST = 4;
 const GRAVITY = 28, JUMP = 9, SPEED = 5.5, SPRINT = 8.5, FLY_SPEED = 13;
 const DAY_LENGTH = 600;
-const SAVE_KEY = "minrfat_world_v1";
+const SAVE_KEY = "minrfat_world_v2";
 
-const BLOCK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5, SAND:6, PLANK:7, BEDROCK:8, COAL:9, IRON:10, WATER:11, CACTUS:12 };
-const BLOCK_TILES = { 1:[0,2,1], 2:[2,2,2], 3:[3,3,3], 4:[12,12,4], 5:[5,5,5], 6:[6,6,6], 7:[7,7,7], 8:[8,8,8], 9:[9,9,9], 10:[10,10,10], 11:[11,11,11], 12:[13,13,13] };
-const BLOCK_COLORS = { 1:'#5a9c3a', 2:'#79553a', 3:'#8a8a8a', 4:'#6b4a2a', 5:'#3e6b27', 6:'#dbcf9a', 7:'#a9834e', 12:'#3e7a2e' };
-const BLOCK_NAMES = { 1:'Трава', 2:'Земля', 3:'Камень', 4:'Дерево', 5:'Листва', 6:'Песок', 7:'Доски', 12:'Кактус' };
-const HARDNESS = { 1:0.45, 2:0.45, 3:1.4, 4:0.9, 5:0.15, 6:0.35, 7:0.8, 9:1.8, 10:2.2, 12:0.5 };
-const HOTBAR = [1,2,3,4,7,5,6,12];
+const BLOCK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5, SAND:6, PLANK:7, BEDROCK:8, COAL:9, IRON:10, WATER:11, CACTUS:12, GLASS:13, BRICKS:14, GLOWSTONE:15, WOOL_W:16, WOOL_R:17, WOOL_B:18, SNOW:19 };
+const BLOCK_TILES = { 1:[0,2,1], 2:[2,2,2], 3:[3,3,3], 4:[12,12,4], 5:[5,5,5], 6:[6,6,6], 7:[7,7,7], 8:[8,8,8], 9:[9,9,9], 10:[10,10,10], 11:[11,11,11], 12:[13,13,13], 13:[14,14,14], 14:[15,15,15], 15:[16,16,16], 16:[17,17,17], 17:[18,18,18], 18:[19,19,19], 19:[20,20,20] };
+const BLOCK_COLORS = { 1:'#5a9c3a', 2:'#79553a', 3:'#8a8a8a', 4:'#6b4a2a', 5:'#3e6b27', 6:'#dbcf9a', 7:'#a9834e', 12:'#3e7a2e', 13:'#bfe3ee', 14:'#a0522d', 15:'#e8c860', 16:'#e8e8e8', 17:'#c84c3c', 18:'#3c5ac8', 19:'#f0f4f8' };
+const BLOCK_NAMES = { 1:'Трава', 2:'Земля', 3:'Камень', 4:'Дерево', 5:'Листва', 6:'Песок', 7:'Доски', 12:'Кактус', 13:'Стекло', 14:'Кирпичи', 15:'Светокамень', 16:'Белая шерсть', 17:'Красная шерсть', 18:'Синяя шерсть', 19:'Снег' };
+const HARDNESS = { 1:0.45, 2:0.45, 3:1.4, 4:0.9, 5:0.15, 6:0.35, 7:0.8, 9:1.8, 10:2.2, 12:0.5, 13:0.2, 14:1.6, 15:0.3, 16:0.5, 17:0.5, 18:0.5, 19:0.2 };
+const PLACEABLE = [1,2,3,4,5,6,7,12,13,14,15,16,17,18,19];
+const hotbar = [1,2,3,4,7,5,6,12];
 
 let SEED = (Math.floor(Math.random() * 100000) + 1);
 
@@ -154,11 +171,12 @@ function cactusAt(x, z) {
 function makeAtlas() {
   const T = 16;
   const canvas = document.createElement('canvas');
-  canvas.width = T * 16; canvas.height = T;
+  canvas.width = 256; canvas.height = 32;
   const g = canvas.getContext('2d');
-  const P = (tile, x, y, c) => { g.fillStyle = c; g.fillRect(tile * T + x, y, 1, 1); };
+  const TX = (t) => (t % 16) * T, TY = (t) => Math.floor(t / 16) * T;
+  const P = (tile, x, y, c) => { g.fillStyle = c; g.fillRect(TX(tile) + x, TY(tile) + y, 1, 1); };
   const R = (tile, x, y) => hash2(tile * 977 + x * 31, y * 61 + tile * 13);
-  function base(tile, c) { g.fillStyle = c; g.fillRect(tile * T, 0, T, T); }
+  function base(tile, c) { g.fillStyle = c; g.fillRect(TX(tile), TY(tile), T, T); }
   function dither(tile, dark, light, freq) {
     for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
       const r = R(tile, x, y);
@@ -232,7 +250,7 @@ function makeAtlas() {
   for (let y = 0; y < T; y += 2) for (let x = 0; x < T; x += 2) {
     const r = R(8, x, y);
     const c = r < 0.3 ? '#2e2e2e' : r < 0.6 ? '#3c3c3c' : r < 0.85 ? '#4a4a4a' : '#565656';
-    g.fillStyle = c; g.fillRect(8 * T + x, y, 2, 2);
+    g.fillStyle = c; g.fillRect(TX(8) + x, TY(8) + y, 2, 2);
   }
   function stoneBase(tile) {
     base(tile, '#8b8b8b');
@@ -241,8 +259,8 @@ function makeAtlas() {
   function blobs(tile, main, light, n) {
     for (let i = 0; i < n; i++) {
       const x = 1 + Math.floor(R(tile, i, 970) * (T - 4)), y = 1 + Math.floor(R(tile, i, 971) * (T - 4));
-      g.fillStyle = main; g.fillRect(tile * T + x, y, 3, 2);
-      g.fillRect(tile * T + x + 1, y + 2, 2, 1);
+      g.fillStyle = main; g.fillRect(TX(tile) + x, TY(tile) + y, 3, 2);
+      g.fillRect(TX(tile) + x + 1, TY(tile) + y + 2, 2, 1);
       P(tile, x, y, light);
     }
   }
@@ -281,11 +299,53 @@ function makeAtlas() {
     const x = 2 + Math.floor(R(13, i, 995) * (T - 4)), y = Math.floor(R(13, i, 996) * T);
     P(13, x, y, '#e8f0d8');
   }
+  base(14, '#bfe3ee');
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    if (x === 0 || y === 0 || x === T - 1 || y === T - 1) { P(14, x, y, '#e8f6fa'); continue; }
+    const r = R(14, x, y);
+    if (x + y === 8 || x + y === 9) P(14, x, y, '#e0f2f8');
+    else if (r < 0.05) P(14, x, y, '#a8d4e2');
+  }
+  base(15, '#9a9a9a');
+  for (let row = 0; row < 4; row++) {
+    const off = row % 2 ? 0 : 4;
+    for (let b = 0; b < 3; b++) {
+      const bx = off + b * 6 + (row % 2 ? 0 : 0);
+      g.fillStyle = '#a0522d';
+      g.fillRect(TX(15) + (bx % T), TY(15) + row * 4, Math.min(5, T - (bx % T)), 3);
+      g.fillStyle = '#b8623a';
+      g.fillRect(TX(15) + (bx % T), TY(15) + row * 4, Math.min(5, T - (bx % T)), 1);
+    }
+  }
+  base(16, '#d8b848');
+  dither(16, '#c0a038', '#f0dc90', 0.25);
+  for (let i = 0; i < 6; i++) {
+    const x = 1 + Math.floor(R(16, i, 980) * (T - 3)), y = 1 + Math.floor(R(16, i, 981) * (T - 3));
+    g.fillStyle = '#f8ecb0'; g.fillRect(TX(16) + x, TY(16) + y, 2, 2);
+  }
+  function wool(tile, main, dark, light) {
+    base(tile, main);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const r = R(tile, x, y);
+      if ((x + y) % 4 === 0 && r < 0.5) P(tile, x, y, dark);
+      else if (r > 0.88) P(tile, x, y, light);
+    }
+  }
+  wool(17, '#ececec', '#d8d8d8', '#ffffff');
+  wool(18, '#c84c3c', '#b03c2e', '#e06a58');
+  wool(19, '#3c5ac8', '#3048a8', '#5a78e0');
+  base(20, '#f0f4f8');
+  dither(20, '#e0e8f0', '#ffffff', 0.2);
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
   return tex;
+}
+
+function tileUV(tile) {
+  const col = tile % 16, row = Math.floor(tile / 16);
+  return [(col * 16 + 0.5) / 256, (col * 16 + 15.5) / 256, 1 - (row * 16 + 15.5) / 32, 1 - (row * 16 + 0.5) / 32];
 }
 
 const chunks = new Map();
@@ -395,7 +455,7 @@ const FACES = [
   { dir: [0, 0, 1], corners: [[0,0,1],[1,0,1],[0,1,1],[1,1,1]] },
 ];
 const FACE_UV = [[0,1],[0,0],[1,1],[1,0]];
-const FACE_SHADE = [0.8, 0.8, 0.5, 1.0, 0.65, 0.65];
+const FACE_SHADE = [0.85, 0.85, 0.62, 1.0, 0.72, 0.72];
 
 let atlasTex, chunkMaterial, waterMaterial, scene;
 
@@ -414,13 +474,12 @@ function buildChunkMesh(cx, cz) {
             const face = FACES[f];
             const nb = getBlock(wx + face.dir[0], y + face.dir[1], wz + face.dir[2]);
             if (nb !== BLOCK.AIR) continue;
-            const u0 = (11 * 16 + 0.5) / 256, u1 = (11 * 16 + 15.5) / 256;
-            const v0 = 0.5 / 16, v1 = 15.5 / 16;
+            const uvw = tileUV(11);
             const base = wpos.length / 3;
             for (let c = 0; c < 4; c++) {
               const corner = face.corners[c];
               wpos.push(wx + corner[0], y + corner[1], wz + corner[2]);
-              wuv.push(FACE_UV[c][0] ? u1 : u0, FACE_UV[c][1] ? v1 : v0);
+              wuv.push(FACE_UV[c][0] ? uvw[1] : uvw[0], FACE_UV[c][1] ? uvw[3] : uvw[2]);
               wcol.push(1, 1, 1);
             }
             wind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
@@ -432,14 +491,13 @@ function buildChunkMesh(cx, cz) {
           if (isSolid(wx + face.dir[0], y + face.dir[1], wz + face.dir[2])) continue;
           const tiles = BLOCK_TILES[b];
           const tile = f === 3 ? tiles[0] : f === 2 ? tiles[1] : tiles[2];
-          const u0 = (tile * 16 + 0.5) / 256, u1 = (tile * 16 + 15.5) / 256;
-          const v0 = 0.5 / 16, v1 = 15.5 / 16;
+          const uvr = tileUV(tile);
           const shade = FACE_SHADE[f];
           const base = pos.length / 3;
           for (let c = 0; c < 4; c++) {
             const corner = face.corners[c];
             pos.push(wx + corner[0], y + corner[1], wz + corner[2]);
-            uv.push(FACE_UV[c][0] ? u1 : u0, FACE_UV[c][1] ? v1 : v0);
+            uv.push(FACE_UV[c][0] ? uvr[1] : uvr[0], FACE_UV[c][1] ? uvr[3] : uvr[2]);
             col.push(shade, shade, shade);
           }
           ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
@@ -477,9 +535,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 scene = new THREE.Scene();
-const SKY_DAY = new THREE.Color(0x87ceeb), SKY_NIGHT = new THREE.Color(0x070b1e);
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 40, RENDER_DIST * 16 - 8);
+const SKY_DAY = new THREE.Color(0x9ad4ec), SKY_NIGHT = new THREE.Color(0x101830);
+scene.background = new THREE.Color(0x9ad4ec);
+scene.fog = new THREE.Fog(0x9ad4ec, 40, RENDER_DIST * 16 - 8);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.rotation.order = 'YXZ';
@@ -488,13 +546,13 @@ atlasTex = makeAtlas();
 chunkMaterial = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
 waterMaterial = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
 
-const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+const ambient = new THREE.AmbientLight(0xffffff, 0.9);
 scene.add(ambient);
-const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+const dirLight = new THREE.DirectionalLight(0xfff4e0, 0.4);
 dirLight.position.set(0.5, 1, 0.3);
 scene.add(dirLight);
 
-const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({ color: 0xffdf6b, fog: false, depthWrite: false }));
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({ color: 0xffe89a, fog: false, depthWrite: false }));
 const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false, depthWrite: false }));
 scene.add(sunMesh); scene.add(moonMesh);
 
@@ -539,10 +597,10 @@ const player = {
   vel: new THREE.Vector3(),
   onGround: false, fly: false, yaw: 0, pitch: 0,
   hp: 20, air: 10, mode: 'creative',
-  lastDamage: -99, dead: false,
+  lastDamage: -99, dead: false, walkT: 0,
 };
 player.pos.y = heightAt(8, 8) + 2;
-const inv = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 12: 0 };
+const inv = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0 };
 let timeOfDay = 0.25;
 
 function boxCollides(px, py, pz, hw, hh) {
@@ -573,21 +631,28 @@ function moveEntity(ent, dt, hw, hh) {
 const keys = new Set();
 let locked = false;
 let mouse0 = false;
+let thirdPerson = false;
 
 const menuEl = document.getElementById('menu');
+const invEl = document.getElementById('inv');
 const deathEl = document.getElementById('death');
 
 document.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyF' && player.mode === 'creative') player.fly = !player.fly;
   if (e.code === 'KeyG') toggleMode();
+  if (e.code === 'F5' || e.code === 'KeyV') { e.preventDefault(); thirdPerson = !thirdPerson; }
+  if (e.code === 'KeyE') {
+    if (invOpen) closeInv();
+    else if (locked) openInv();
+  }
   if (/^Digit[1-8]$/.test(e.code)) selectSlot(parseInt(e.code.slice(5)) - 1);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.code));
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('wheel', (e) => {
   if (!locked) return;
-  selectSlot((selected + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length);
+  selectSlot((selected + (e.deltaY > 0 ? 1 : hotbar.length - 1)) % hotbar.length);
 });
 document.addEventListener('mousemove', (e) => {
   if (!locked) return;
@@ -605,11 +670,15 @@ document.addEventListener('mouseup', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (!locked) {
-    if (!player.dead) menuEl.classList.remove('hidden');
-  } else {
+  if (locked) {
     menuEl.classList.add('hidden');
+    invEl.classList.add('hidden');
     deathEl.classList.add('hidden');
+  } else if (invOpen) {
+    menuEl.classList.add('hidden');
+    invEl.classList.remove('hidden');
+  } else if (!player.dead) {
+    menuEl.classList.remove('hidden');
   }
 });
 
@@ -617,7 +686,7 @@ let selected = 0;
 const hotbarEl = document.getElementById('hotbar');
 function renderHotbar() {
   hotbarEl.innerHTML = '';
-  HOTBAR.forEach((b, i) => {
+  hotbar.forEach((b, i) => {
     const d = document.createElement('div');
     d.className = 'slot' + (i === selected ? ' sel' : '');
     const cnt = player.mode === 'survival' ? '<span class="cnt">' + (inv[b] || 0) + '</span>' : '';
@@ -629,11 +698,45 @@ function renderHotbar() {
 }
 function selectSlot(i) { selected = i; renderHotbar(); }
 
+let invOpen = false;
+const invGridEl = document.getElementById('invGrid');
+function renderInv() {
+  invGridEl.innerHTML = '';
+  document.getElementById('invHint').textContent = player.mode === 'creative'
+    ? 'Кликните блок — он встанет в выбранный слот хотбара (слот ' + (selected + 1) + ')'
+    : 'Кликните блок — он встанет в слот ' + (selected + 1) + '. Количество растёт, когда вы добываете блоки.';
+  PLACEABLE.forEach((id) => {
+    const d = document.createElement('div');
+    d.className = 'icell';
+    const cnt = player.mode === 'survival' ? '<span class="cnt">' + (inv[id] || 0) + '</span>' : '';
+    d.innerHTML = '<span class="swatch" style="background:' + BLOCK_COLORS[id] + '"></span>' +
+      '<span>' + BLOCK_NAMES[id] + '</span>' + cnt;
+    d.addEventListener('click', () => {
+      hotbar[selected] = id;
+      renderHotbar();
+    });
+    invGridEl.appendChild(d);
+  });
+}
+function openInv() {
+  invOpen = true;
+  renderInv();
+  invEl.classList.remove('hidden');
+  if (locked) document.exitPointerLock();
+}
+function closeInv() {
+  invOpen = false;
+  invEl.classList.add('hidden');
+  canvas.requestPointerLock();
+}
+document.getElementById('invClose').addEventListener('click', closeInv);
+
 function toggleMode() {
   player.mode = player.mode === 'creative' ? 'survival' : 'creative';
   if (player.mode === 'survival') player.fly = false;
   document.getElementById('modeBtn').textContent = 'Режим: ' + (player.mode === 'creative' ? 'творческий' : 'выживание');
   renderHotbar();
+  if (invOpen) renderInv();
   updateHp();
 }
 
@@ -660,6 +763,8 @@ function takeDamage(d) {
   if (player.hp <= 0) {
     player.hp = 0;
     player.dead = true;
+    invOpen = false;
+    invEl.classList.add('hidden');
     document.exitPointerLock();
     deathEl.classList.remove('hidden');
     menuEl.classList.add('hidden');
@@ -738,6 +843,40 @@ function makeZombieMesh() {
   group.userData = { armL, armR, legL, legR, mats: [matSkin, matShirt, matPants] };
   return group;
 }
+
+function makeQuadrupedMesh(type) {
+  const group = new THREE.Group();
+  const pig = type === 'pig';
+  const matBody = new THREE.MeshLambertMaterial({ color: pig ? 0xf0a8a8 : 0xececec });
+  const matHead = new THREE.MeshLambertMaterial({ color: pig ? 0xf0a8a8 : 0xd8c8b8 });
+  const matLeg = new THREE.MeshLambertMaterial({ color: pig ? 0xe09090 : 0xd8d8d8 });
+  const matSnout = new THREE.MeshLambertMaterial({ color: pig ? 0xe07878 : 0xc8a890 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 1.0), matBody);
+  body.position.y = 0.62; group.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.4), matHead);
+  head.position.set(0, 0.78, -0.62); group.add(head);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.1), matSnout);
+  snout.position.set(0, 0.72, -0.85); group.add(snout);
+  if (!pig) {
+    const matWoolTop = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const woolTop = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.3, 0.7), matWoolTop);
+    woolTop.position.set(0, 0.98, 0.05); group.add(woolTop);
+  }
+  function leg(x, z) {
+    const geo = new THREE.BoxGeometry(0.18, 0.38, 0.18);
+    geo.translate(0, -0.19, 0);
+    const m = new THREE.Mesh(geo, matLeg);
+    m.position.set(x, 0.36, z);
+    group.add(m);
+    return m;
+  }
+  const legs = [leg(-0.22, -0.32), leg(0.22, -0.32), leg(-0.22, 0.32), leg(0.22, 0.32)];
+  const mats = [matBody, matHead, matLeg, matSnout];
+  if (!pig) mats.push(new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  group.userData = { legs, mats };
+  return group;
+}
+
 function surfaceY(x, z) {
   for (let y = WORLD_H - 1; y > 0; y--) {
     const b = getBlock(x, y, z);
@@ -748,6 +887,7 @@ function surfaceY(x, z) {
   }
   return -1;
 }
+
 function spawnZombie() {
   const a = Math.random() * Math.PI * 2;
   const d = 24 + Math.random() * 18;
@@ -759,12 +899,13 @@ function spawnZombie() {
     pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
     vel: new THREE.Vector3(),
     yaw: Math.random() * Math.PI * 2,
-    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0, burning: false,
+    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0,
   };
   zomb.mesh = makeZombieMesh();
   scene.add(zomb.mesh);
   zombies.push(zomb);
 }
+
 function updateZombies(dt, dayFactor) {
   const night = dayFactor < 0.35;
   if (night && zombies.length < 8 && Math.random() < dt * 0.4) spawnZombie();
@@ -817,6 +958,120 @@ function updateZombies(dt, dayFactor) {
   }
 }
 
+const animals = [];
+function spawnAnimal() {
+  const a = Math.random() * Math.PI * 2;
+  const d = 14 + Math.random() * 18;
+  const x = Math.floor(player.pos.x + Math.cos(a) * d);
+  const z = Math.floor(player.pos.z + Math.sin(a) * d);
+  const y = surfaceY(x, z);
+  if (y < 1 || y > WORLD_H - 3) return;
+  if (getBlock(x, y - 1, z) !== BLOCK.GRASS) return;
+  const type = Math.random() < 0.5 ? 'pig' : 'sheep';
+  const an = {
+    type,
+    pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
+    vel: new THREE.Vector3(),
+    yaw: Math.random() * Math.PI * 2,
+    hp: 6, onGround: false, hurtT: 0, wanderT: 0, walk: 0, fleeT: 0,
+  };
+  an.mesh = makeQuadrupedMesh(type);
+  scene.add(an.mesh);
+  animals.push(an);
+}
+function updateAnimals(dt, dayFactor) {
+  if (dayFactor > 0.5 && animals.length < 8 && Math.random() < dt * 0.3) spawnAnimal();
+  for (let i = animals.length - 1; i >= 0; i--) {
+    const an = animals[i];
+    const dx = player.pos.x - an.pos.x, dz = player.pos.z - an.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 80) {
+      scene.remove(an.mesh);
+      animals.splice(i, 1);
+      continue;
+    }
+    let speed = 0;
+    if (an.fleeT > 0) {
+      an.fleeT -= dt;
+      an.yaw = Math.atan2(-dx, -dz);
+      speed = 3;
+    } else if (dist < 3.5 && !player.dead) {
+      an.fleeT = 2.5;
+      an.yaw = Math.atan2(-dx, -dz);
+      speed = 3;
+    } else {
+      an.wanderT -= dt;
+      if (an.wanderT <= 0) { an.wanderT = 2 + Math.random() * 4; an.yaw = Math.random() * Math.PI * 2; }
+      speed = 0.9;
+    }
+    an.vel.x = Math.sin(an.yaw) * speed;
+    an.vel.z = Math.cos(an.yaw) * speed;
+    an.vel.y -= GRAVITY * dt;
+    const res = moveEntity(an, dt, 0.35, 0.95);
+    if ((res.blockedX || res.blockedZ) && an.onGround) an.vel.y = 7;
+    if (an.hurtT > 0) an.hurtT -= dt;
+    an.walk += speed * dt * 5;
+    const u = an.mesh.userData;
+    const swing = Math.sin(an.walk) * 0.5;
+    u.legs[0].rotation.x = swing; u.legs[1].rotation.x = -swing;
+    u.legs[2].rotation.x = -swing; u.legs[3].rotation.x = swing;
+    u.mats.forEach((m) => {
+      m.emissive.setHex(an.hurtT > 0 ? 0x881111 : 0x000000);
+    });
+    an.mesh.position.copy(an.pos);
+    an.mesh.rotation.y = an.yaw;
+  }
+}
+
+function makeFaceTexture() {
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f5c9a2'; g.fillRect(0, 0, 16, 16);
+  g.fillStyle = '#ffffff'; g.fillRect(3, 5, 3, 3); g.fillRect(10, 5, 3, 3);
+  g.fillStyle = '#3a6ae0'; g.fillRect(4, 6, 2, 2); g.fillRect(11, 6, 2, 2);
+  g.fillStyle = '#f0a8a0'; g.fillRect(2, 9, 2, 2); g.fillRect(12, 9, 2, 2);
+  g.fillStyle = '#c48a62';
+  g.fillRect(5, 11, 6, 1); g.fillRect(4, 10, 1, 1); g.fillRect(11, 10, 1, 1);
+  g.fillStyle = '#6b4a2a'; g.fillRect(0, 0, 16, 3);
+  for (let x = 0; x < 16; x++) if (hash2(x, 4242) < 0.5) g.fillRect(x, 3, 1, 1);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+let playerModel = null;
+function makePlayerMesh() {
+  const group = new THREE.Group();
+  const matSkin = new THREE.MeshLambertMaterial({ color: 0xf5c9a2 });
+  const matShirt = new THREE.MeshLambertMaterial({ color: 0x3aa7a0 });
+  const matPants = new THREE.MeshLambertMaterial({ color: 0x3a5a9a });
+  const matFace = new THREE.MeshLambertMaterial({ map: makeFaceTexture() });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), [matSkin, matSkin, matSkin, matSkin, matSkin, matFace]);
+  head.position.y = 1.62; group.add(head);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.68, 0.28), matShirt);
+  body.position.y = 1.03; group.add(body);
+  function limb(mat, w, h, x, y) {
+    const geo = new THREE.BoxGeometry(w, h, w);
+    geo.translate(0, -h / 2, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, 0);
+    group.add(m);
+    return m;
+  }
+  const armL = limb(matSkin, 0.2, 0.62, -0.35, 1.34);
+  const armR = limb(matSkin, 0.2, 0.62, 0.35, 1.34);
+  const legL = limb(matPants, 0.22, 0.68, -0.13, 0.68);
+  const legR = limb(matPants, 0.22, 0.68, 0.13, 0.68);
+  group.userData = { armL, armR, legL, legR };
+  group.visible = false;
+  scene.add(group);
+  return group;
+}
+playerModel = makePlayerMesh();
+
 let actx = null;
 function tone(freq, dur, type, vol, slide) {
   try {
@@ -836,33 +1091,47 @@ const mining = { x: null, y: null, z: null, progress: 0, total: 1 };
 let attackCd = 0;
 const mineProgEl = document.getElementById('mineprog');
 
+function hitMob(mob, kind) {
+  mob.hp -= 3;
+  mob.hurtT = 0.3;
+  const d = Math.hypot(mob.pos.x - player.pos.x, mob.pos.z - player.pos.z) || 1;
+  mob.vel.x += (mob.pos.x - player.pos.x) / d * 6;
+  mob.vel.z += (mob.pos.z - player.pos.z) / d * 6;
+  mob.vel.y = 4;
+  tone(kind === 'animal' ? 300 : 180, 0.1, kind === 'animal' ? 'triangle' : 'square', 0.12, -80);
+  if (mob.hp <= 0) {
+    scene.remove(mob.mesh);
+    const list = kind === 'animal' ? animals : zombies;
+    list.splice(list.indexOf(mob), 1);
+    if (kind === 'animal' && mob.type === 'sheep' && player.mode === 'survival') {
+      inv[16] = (inv[16] || 0) + 1;
+      renderHotbar();
+    }
+    tone(90, 0.3, 'sawtooth', 0.15, -50);
+  }
+}
+
 function tryAttackOrMine(dt) {
   if (!locked || player.dead) { mineProgEl.style.display = 'none'; return; }
   camera.getWorldDirection(camDir);
   const blockHit = raycastFromCamera(5);
-  let zt = Infinity, targetZombie = null;
+  let bestT = Infinity, target = null, targetKind = null;
   for (const z of zombies) {
     const t = rayAABB(camera.position, camDir,
       { x: z.pos.x - 0.4, y: z.pos.y, z: z.pos.z - 0.4 },
       { x: z.pos.x + 0.4, y: z.pos.y + 2.0, z: z.pos.z + 0.4 });
-    if (t < 4.2 && t < zt) { zt = t; targetZombie = z; }
+    if (t < 4.2 && t < bestT) { bestT = t; target = z; targetKind = 'zombie'; }
   }
-  if (mouse0 && targetZombie && (!blockHit || zt < blockHit.t)) {
+  for (const a of animals) {
+    const t = rayAABB(camera.position, camDir,
+      { x: a.pos.x - 0.5, y: a.pos.y, z: a.pos.z - 0.5 },
+      { x: a.pos.x + 0.5, y: a.pos.y + 1.0, z: a.pos.z + 0.5 });
+    if (t < 4.2 && t < bestT) { bestT = t; target = a; targetKind = 'animal'; }
+  }
+  if (mouse0 && target && (!blockHit || bestT < blockHit.t)) {
     if (attackCd <= 0) {
       attackCd = 0.35;
-      const z = targetZombie;
-      z.hp -= 3;
-      z.hurtT = 0.3;
-      const d = Math.hypot(z.pos.x - player.pos.x, z.pos.z - player.pos.z) || 1;
-      z.vel.x += (z.pos.x - player.pos.x) / d * 6;
-      z.vel.z += (z.pos.z - player.pos.z) / d * 6;
-      z.vel.y = 4;
-      tone(180, 0.1, 'square', 0.12, -80);
-      if (z.hp <= 0) {
-        scene.remove(z.mesh);
-        zombies.splice(zombies.indexOf(z), 1);
-        tone(90, 0.3, 'sawtooth', 0.15, -50);
-      }
+      hitMob(target, targetKind);
     }
     mineProgEl.style.display = 'none';
     return;
@@ -916,7 +1185,7 @@ function placeBlock() {
   if (bx + 1 > player.pos.x - 0.3 && bx < player.pos.x + 0.3 &&
       by + 1 > player.pos.y && by < player.pos.y + 1.8 &&
       bz + 1 > player.pos.z - 0.3 && bz < player.pos.z + 0.3) return;
-  const b = HOTBAR[selected];
+  const b = hotbar[selected];
   if (player.mode === 'survival') {
     if (!inv[b]) return;
     inv[b]--;
@@ -940,6 +1209,7 @@ function saveWorld() {
       mode: player.mode,
       hp: player.hp,
       inv,
+      hotbar,
       player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
       edits: ed,
     }));
@@ -955,6 +1225,7 @@ function loadWorld() {
     player.mode = s.mode || 'creative';
     player.hp = s.hp || 20;
     Object.assign(inv, s.inv || {});
+    if (Array.isArray(s.hotbar)) for (let i = 0; i < 8; i++) if (PLACEABLE.includes(s.hotbar[i])) hotbar[i] = s.hotbar[i];
     player.pos.set(s.player.x, s.player.y, s.player.z);
     player.yaw = s.player.yaw; player.pitch = s.player.pitch;
     player.fly = !!s.player.fly && player.mode === 'creative';
@@ -978,6 +1249,8 @@ function newWorld() {
   chunks.clear();
   zombies.forEach((z) => scene.remove(z.mesh));
   zombies.length = 0;
+  animals.forEach((a) => scene.remove(a.mesh));
+  animals.length = 0;
   SEED = Math.floor(Math.random() * 100000) + 1;
   timeOfDay = 0.25;
   player.pos.set(8.5, heightAt(8, 8) + 3, 8.5);
@@ -1025,6 +1298,21 @@ let fps = 0, frames = 0, fpsTime = 0;
 const infoEl = document.getElementById('info');
 const tintEl = document.getElementById('tint');
 
+const viewDir = new THREE.Vector3();
+function updateCamera() {
+  viewDir.set(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
+  const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.62, player.pos.z);
+  if (thirdPerson) {
+    let dist = 3.5;
+    const back = raycastVoxel(eye, viewDir.clone().negate(), 3.5);
+    if (back) dist = Math.max(0.5, back.t - 0.3);
+    camera.position.copy(eye).addScaledVector(viewDir, -dist);
+  } else {
+    camera.position.copy(eye);
+  }
+  camera.rotation.set(player.pitch, player.yaw, 0);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
@@ -1038,16 +1326,16 @@ function animate() {
   const sunAngle = timeOfDay * Math.PI * 2;
   const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle), 0.25).normalize();
   const dayFactor = Math.max(0, Math.min(1, sunDir.y * 3 + 0.4));
-  const brightness = 0.22 + 0.78 * dayFactor;
+  const brightness = 0.42 + 0.58 * dayFactor;
   const sky = SKY_NIGHT.clone().lerp(SKY_DAY, dayFactor);
   scene.background.copy(sky);
   if (!underwater) scene.fog.color.copy(sky);
   chunkMaterial.color.setScalar(brightness);
   waterMaterial.color.setScalar(brightness);
-  cloudMat.opacity = 0.15 + 0.35 * dayFactor;
-  starMat.opacity = 1 - dayFactor;
-  ambient.intensity = 0.35 + 0.5 * dayFactor;
-  dirLight.intensity = 0.15 + 0.4 * dayFactor;
+  cloudMat.opacity = 0.18 + 0.32 * dayFactor;
+  starMat.opacity = Math.max(0, 1 - dayFactor * 1.4);
+  ambient.intensity = 0.55 + 0.35 * dayFactor;
+  dirLight.intensity = 0.15 + 0.25 * dayFactor;
   sunMesh.position.copy(camera.position).addScaledVector(sunDir, 220);
   sunMesh.lookAt(camera.position);
   moonMesh.position.copy(camera.position).addScaledVector(sunDir, -220);
@@ -1115,9 +1403,19 @@ function animate() {
   attackCd -= dt;
   tryAttackOrMine(dt);
   updateZombies(dt, dayFactor);
+  updateAnimals(dt, dayFactor);
 
-  camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
-  camera.rotation.set(player.pitch, player.yaw, 0);
+  updateCamera();
+
+  playerModel.position.set(player.pos.x, player.pos.y, player.pos.z);
+  playerModel.rotation.y = player.yaw;
+  playerModel.visible = thirdPerson;
+  const moving = Math.hypot(player.vel.x, player.vel.z);
+  player.walkT += moving * dt * 3;
+  const pu = playerModel.userData;
+  const pswing = Math.sin(player.walkT) * Math.min(0.6, moving * 0.12);
+  pu.legL.rotation.x = pswing; pu.legR.rotation.x = -pswing;
+  pu.armL.rotation.x = -pswing; pu.armR.rotation.x = pswing;
 
   if (locked && !player.dead) {
     const hit = raycastFromCamera(5);
@@ -1153,6 +1451,7 @@ const loaded = loadWorld();
 renderHotbar();
 updateHp();
 for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) buildChunkMesh(dx, dz);
+for (let i = 0; i < 12; i++) spawnAnimal();
 animate();
 </script>
 </body>
