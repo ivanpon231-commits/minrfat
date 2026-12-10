@@ -3191,6 +3191,7 @@ function animate() {
   playerModel.visible = viewMode !== 0 && !panorama;
 
   let swingAnim = 0;
+  const moving = Math.hypot(player.vel.x, player.vel.z);
   if (mouse0 && locked && !player.dead && swingT <= 0) swingT = 0.25;
   if (swingT > 0) {
     swingT -= dt;
@@ -3205,7 +3206,6 @@ function animate() {
     heldGroup.position.x = 0.55 + Math.cos(player.walkT) * Math.min(0.014, moving * 0.0028);
   }
   heldGroup.visible = viewMode === 0 && !panorama;
-  const moving = Math.hypot(player.vel.x, player.vel.z);
   headYawOff += (lastYaw - player.yaw) * 0.7;
   lastYaw = player.yaw;
   headYawOff = Math.max(-0.55, Math.min(0.55, headYawOff));
