@@ -538,7 +538,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 scene = new THREE.Scene();
-const SKY_DAY = new THREE.Color(0x9ad4ec), SKY_NIGHT = new THREE.Color(0x101830);
+const SKY_DAY = new THREE.Color(0x9ad4ec), SKY_NIGHT = new THREE.Color(0x101830), SKY_DUSK = new THREE.Color(0xff8c4a);
 scene.background = new THREE.Color(0x9ad4ec);
 scene.fog = new THREE.Fog(0x9ad4ec, 40, RENDER_DIST * 16 - 8);
 
@@ -555,8 +555,38 @@ const dirLight = new THREE.DirectionalLight(0xfff4e0, 0.4);
 dirLight.position.set(0.5, 1, 0.3);
 scene.add(dirLight);
 
-const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({ color: 0xffe89a, fog: false, depthWrite: false }));
-const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false, depthWrite: false }));
+function glowTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  if (kind === 'sun') {
+    grad.addColorStop(0, 'rgba(255,244,190,1)');
+    grad.addColorStop(0.4, 'rgba(255,214,110,0.85)');
+    grad.addColorStop(1, 'rgba(255,200,90,0)');
+  } else {
+    grad.addColorStop(0, 'rgba(235,240,255,1)');
+    grad.addColorStop(0.45, 'rgba(200,212,240,0.7)');
+    grad.addColorStop(1, 'rgba(180,195,230,0)');
+  }
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  if (kind === 'sun') {
+    g.fillStyle = '#fff6cf';
+    g.fillRect(20, 20, 24, 24);
+  } else {
+    g.fillStyle = '#dfe6f5';
+    g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(160,172,205,0.8)';
+    g.beginPath(); g.arc(27, 28, 3.2, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(37, 36, 2.4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(33, 25, 1.8, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ map: glowTexture('sun'), transparent: true, fog: false, depthWrite: false }));
+const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ map: glowTexture('moon'), transparent: true, fog: false, depthWrite: false }));
 scene.add(sunMesh); scene.add(moonMesh);
 
 const starGeo = new THREE.BufferGeometry();
@@ -980,11 +1010,21 @@ function spawnZombie() {
     pos: new THREE.Vector3(x + 0.5, y, z + 0.5),
     vel: new THREE.Vector3(),
     yaw: Math.random() * Math.PI * 2,
-    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0,
+    hp: 8, onGround: false, hurtT: 0, attackCd: 0, wanderT: 0, walk: 0, aggro: false, aggroT: 0,
   };
   zomb.mesh = makeZombieMesh();
   scene.add(zomb.mesh);
   zombies.push(zomb);
+}
+
+function canSeePoint(z, target) {
+  const ox = z.pos.x, oy = z.pos.y + 1.6, oz = z.pos.z;
+  const tx = target.x, ty = target.y + 1.4, tz = target.z;
+  const dx = tx - ox, dy = ty - oy, dz = tz - oz;
+  const d = Math.hypot(dx, dy, dz);
+  if (d < 0.001) return true;
+  if (d > 22) return false;
+  return !raycastVoxel({ x: ox, y: oy, z: oz }, { x: dx / d, y: dy / d, z: dz / d }, d);
 }
 
 function updateZombies(dt, dayFactor) {
@@ -1004,10 +1044,22 @@ function updateZombies(dt, dayFactor) {
       z.hurtT = 0.2;
     }
     let speed = 0;
-    if (!player.dead && dist < 28) {
+    const hunting = player.mode === 'survival' && !player.dead && dist < 20 && canSeePoint(z, player.pos);
+    if (hunting) { z.aggro = true; z.aggroT = 5; }
+    if (z.aggro) {
+      if (canSeePoint(z, player.pos)) z.aggroT = 5;
+      else z.aggroT -= dt;
+      if (!hunting && z.aggroT <= 0) {
+        z.aggro = false;
+        z.yaw = Math.atan2(-dx, -dz) + (Math.random() - 0.5) * 0.8;
+        z.wanderT = 3 + Math.random() * 3;
+      }
+    }
+    if (z.aggro && player.mode === 'survival' && !player.dead) {
       z.yaw = Math.atan2(dx, dz);
       speed = 2.2;
     } else {
+      z.aggro = false;
       z.wanderT -= dt;
       if (z.wanderT <= 0) { z.wanderT = 2 + Math.random() * 3; z.yaw = Math.random() * Math.PI * 2; }
       speed = 0.8;
@@ -1019,7 +1071,7 @@ function updateZombies(dt, dayFactor) {
     if ((res.blockedX || res.blockedZ) && z.onGround) z.vel.y = 8.5;
     if (z.hurtT > 0) z.hurtT -= dt;
     z.attackCd -= dt;
-    if (!player.dead && dist < 1.1 && Math.abs(player.pos.y - z.pos.y) < 2 && z.attackCd <= 0) {
+    if (z.aggro && !player.dead && dist < 1.1 && Math.abs(player.pos.y - z.pos.y) < 2 && z.attackCd <= 0) {
       z.attackCd = 1;
       takeDamage(2);
       const kx = dx / (dist || 1), kz = dz / (dist || 1);
@@ -1466,9 +1518,10 @@ function animate() {
   timeOfDay = (timeOfDay + dt / DAY_LENGTH) % 1;
   const sunAngle = timeOfDay * Math.PI * 2;
   const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.sin(sunAngle), 0.25).normalize();
-  const dayFactor = Math.max(0, Math.min(1, sunDir.y * 3 + 0.4));
+  const dayFactor = Math.max(0, Math.min(1, sunDir.y * 2.4 + 0.35));
   const brightness = 0.42 + 0.58 * dayFactor;
-  const sky = SKY_NIGHT.clone().lerp(SKY_DAY, dayFactor);
+  const duskAmt = Math.max(0, 1 - Math.abs(sunDir.y) * 4) * (0.25 + 0.75 * dayFactor);
+  const sky = SKY_NIGHT.clone().lerp(SKY_DAY, dayFactor).lerp(SKY_DUSK, duskAmt * 0.65);
   scene.background.copy(sky);
   if (!underwater) scene.fog.color.copy(sky);
   chunkMaterial.color.setScalar(brightness);
