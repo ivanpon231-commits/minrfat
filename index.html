@@ -476,6 +476,7 @@ function biomeRegion(x, z) {
   const pick = (r) => r < 0.13 ? 'ocean' : 'land';
   return [pick(r1), pick(r2), Math.sqrt(d1), Math.sqrt(d2)];
 }
+const BIOME_RU = { ocean:'Океан', plains:'Равнины', forest:'Лес', birch:'Берёзовая роща', taiga:'Тайга', snow:'Зима', desert:'Пустыня', savanna:'Саванна', autumn:'Осень' };
 function landBiomeAt(x, z) {
   const t = fbm2(x * 0.0022 + 1234, z * 0.0022 + 1234);
   const m = fbm2(x * 0.0031 + 4321, z * 0.0031 + 4321);
@@ -2493,7 +2494,7 @@ function setupTouchUI() {
 }
 setupTouchUI();
 
-**(конец ЧАСТИ 1 — напиши «дальше», и я пришлю ЧАСТЬ 2; вставь её сразу после части 1, затем Commit directly to main)**invEl.classList.add('trans');
+invEl.classList.add('trans');
 deathEl.classList.add('trans');
 craftEl.classList.add('trans');
 
