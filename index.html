@@ -142,19 +142,26 @@
   <div class="mcpanel">
     <h1 class="mctitle">MINRFAT</h1>
     <span class="splash" id="splash">Тоже Майнкрафт!</span>
-    <div style="color:#8ee05a;font-size:12px;text-shadow:1px 1px 0 #1e3a12;margin:-10px 0 12px">Beta 4.8.0 — книга крафта, рюкзак, 17 новых блоков, живые звуки, книга игрока</div>
+    <div style="color:#8ee05a;font-size:12px;text-shadow:1px 1px 0 #1e3a12;margin:-10px 0 12px">Beta 4.8.1 — рюкзак на 27 мест, умная походка, удаление миров, компактное меню</div>
+    <div id="menuMain">
     <button id="playBtn" class="mcbtn">Играть</button>
     <button id="newBtn" class="mcbtn">Создать новый мир</button>
     <button id="worldsBtn" class="mcbtn">Мои миры</button>
     <button id="achBtn" class="mcbtn">Достижения</button>
     <button id="shopBtn" class="mcbtn">🛒 Магазин аксессуаров</button>
     <button id="dailyBtn" class="mcbtn">Ежедневная награда</button>
-    <button id="bookBtn" class="mcbtn">📖 Книга игрока (H)</button>
     <div id="coinBar" style="color:#ffd75e;font-size:15px;text-shadow:1px 1px 0 #6a5200;margin:8px 0 0">💰 0</div>
+    </div>
+    <div id="menuGame" style="display:none">
+    <button id="resumeBtn" class="mcbtn">Вернуться в игру</button>
+    <button id="saveBtn" class="mcbtn">Сохранить игру</button>
+    <button id="bookBtn" class="mcbtn">📖 Книга игрока</button>
+    </div>
     <button id="settingsBtn" class="mcbtn">Настройки...</button>
+    <div id="menuGame2" style="display:none">
     <button id="modeBtn" class="mcbtn">Режим: творческий</button>
-    <button id="saveBtn" class="mcbtn">Сохранить мир</button>
     <button id="exitBtn" class="mcbtn">Сохранить и выйти</button>
+    </div>
     <div class="mchint">WASD — движение · Пробел — прыжок · Ctrl — присесть · Z — приблизить (зум) · E — инвентарь · C — верстак · ПКМ по верстаку в мире — крафт · F5/V — вид: глаза / спина / спереди · ЛКМ — ломать/бить · ПКМ — ставить/есть · G — режим · Esc — меню</div>
   </div>
 </div>
@@ -228,7 +235,7 @@
     <h1 class="mctitle" style="font-size:30px;letter-spacing:4px">МОИ МИРЫ</h1>
     <div id="savesList"></div>
     <button id="savesBack" class="mcbtn">Назад</button>
-    <div class="mchint">Выбери слот, чтобы продолжить игру, или пустой — чтобы начать новый мир в нём. ✎ — переименовать мир.</div>
+    <div class="mchint">Выбери слот, чтобы продолжить игру, или пустой — чтобы начать новый мир в нём. ✎ — переименовать мир, 🗑 — удалить мир.</div>
   </div>
 </div>
 
@@ -2686,7 +2693,7 @@ function renderSaves() {
     b.className = 'mcbtn';
     b.style.width = '460px';
     if (info) {
-      b.innerHTML = '<span class="rn" data-slot="' + i + '" title="Переименовать">✎</span><b>' + escHtml(wname) + '</b><br><span style="font-size:11px;color:#ccc">' + info + '</span>';
+      b.innerHTML = '<span class="rn" data-slot="' + i + '" title="Переименовать">✎</span><span class="rn" data-del="' + i + '" title="Удалить мир" style="float:right;color:#ff8a80">🗑</span><b>' + escHtml(wname) + '</b><br><span style="font-size:11px;color:#ccc">' + info + '</span>';
       if (i === activeSlot) b.style.background = 'linear-gradient(#5a8f4c, #3e7a34)';
     } else {
       b.textContent = 'Мир ' + (i + 1) + ' — пусто (новый мир)';
@@ -2699,10 +2706,16 @@ function renderSaves() {
     });
     list.appendChild(b);
   }
-  list.querySelectorAll('.rn').forEach((el) => {
+  list.querySelectorAll('[data-slot]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       renameSlot(parseInt(el.getAttribute('data-slot')));
+    });
+  });
+  list.querySelectorAll('[data-del]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSlot(parseInt(el.getAttribute('data-del')));
     });
   });
 }
@@ -2715,6 +2728,15 @@ function renameSlot(i) {
   s.name = nn.trim() || ('Мир ' + (i + 1));
   try { localStorage.setItem(slotKey(i), JSON.stringify(s)); } catch (err) {}
   if (i === activeSlot) worldName = s.name;
+  renderSaves();
+}
+function deleteSlot(i) {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(slotKey(i))); } catch (err) {}
+  const nm = s && s.name ? s.name : ('Мир ' + (i + 1));
+  if (!confirm('Удалить мир «' + nm + '»? Это нельзя отменить.')) return;
+  try { localStorage.removeItem(slotKey(i)); } catch (err) {}
+  showToast('Мир удалён: ' + nm);
   renderSaves();
 }
 function openSaves() {
@@ -2842,10 +2864,21 @@ document.getElementById('dailyBtn').addEventListener('click', () => {
 });
 updateCoinUI();
 updateDailyBtn();
+function updateMenuMode() {
+  const mg = document.getElementById('menuGame');
+  const mg2 = document.getElementById('menuGame2');
+  const mm = document.getElementById('menuMain');
+  if (!mg || !mg2 || !mm) return;
+  mg.style.display = gameStarted ? 'block' : 'none';
+  mg2.style.display = gameStarted ? 'block' : 'none';
+  mm.style.display = gameStarted ? 'none' : 'block';
+}
+document.getElementById('resumeBtn').addEventListener('click', () => resumeGame());
 document.getElementById('exitBtn').addEventListener('click', () => {
   saveWorld(true);
   suppressSave = true;
   gameStarted = false;
+  updateMenuMode();
   if (document.pointerLockElement) document.exitPointerLock();
   const pb = document.getElementById('playBtn');
   if (pb) pb.textContent = 'Играть';
@@ -2927,6 +2960,7 @@ document.addEventListener('pointerlockchange', () => {
   } else if (!player.dead && !settingsOpen && !bookOpen) {
     menuEl.classList.toggle('trans', gameStarted);
     randomSplash();
+    updateMenuMode();
     menuEl.classList.remove('hidden');
   }
   document.body.classList.toggle('panorama', !locked && !gameStarted);
@@ -3020,6 +3054,7 @@ function setupTouchUI() {
   mkBtn('⏸', 'right:16px;top:16px;width:48px;height:48px;font-size:20px;', (on) => {
     if (!on) return;
     menuEl.classList.remove('hidden');
+    updateMenuMode();
     document.getElementById('playBtn').textContent = 'Вернуться в игру';
   });
   document.body.appendChild(ui);
@@ -3033,6 +3068,7 @@ craftEl.classList.add('trans');
 document.getElementById('book').classList.add('trans');
 
 let selected = 0;
+const backpack = new Array(27).fill(null);
 const hotbarEl = document.getElementById('hotbar');
 function renderHotbar() {
   hotbarEl.innerHTML = '';
@@ -3146,7 +3182,47 @@ function renderInv() {
 }
 function renderSurvivalInv() {
   invGridEl.innerHTML = '';
-  document.getElementById('invHint').textContent = 'Рюкзак: всё, что у тебя есть. Кликни предмет — он встанет в выбранный слот хотбара (' + (selected + 1) + ').';
+  document.getElementById('invHint').textContent = 'Кликни предмет — он встанет в выбранный слот хотбара (' + (selected + 1) + '). Кликни занятый слот хотбара ещё раз — предмет уберётся из него. Рюкзак хранит лишние вещи.';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'width:100%;text-align:center;color:#3f3f3f;font-size:12px;margin:2px 0';
+  wrap.textContent = 'Рюкзак (27 мест):';
+  invGridEl.appendChild(wrap);
+  const bp = document.createElement('div');
+  bp.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;gap:4px;justify-content:center';
+  backpack.forEach((sp, i) => {
+    const d = document.createElement('div');
+    d.className = 'mcslot' + (sp ? '' : ' empty');
+    d.innerHTML = sp ? '<img src="' + iconOf(sp.id) + '">' + (sp.n > 1 ? '<span class="cnt">' + sp.n + '</span>' : '') : '';
+    if (sp) {
+      d.addEventListener('click', () => {
+        givePlayer(sp.id, sp.n);
+        backpack[i] = null;
+        renderHotbar();
+        renderInv();
+        tone(300, 0.08, 'triangle', 0.08, 60);
+      });
+      d.addEventListener('mouseenter', (e) => showTip(sp.id, e.clientX, e.clientY));
+      d.addEventListener('mousemove', (e) => showTip(sp.id, e.clientX, e.clientY));
+      d.addEventListener('mouseleave', hideTip);
+    }
+    bp.appendChild(d);
+  });
+  invGridEl.appendChild(bp);
+  const sweepWrap = document.createElement('div');
+  sweepWrap.style.cssText = 'width:100%;text-align:center';
+  const sweep = document.createElement('button');
+  sweep.className = 'btn';
+  sweep.style.cssText = 'margin:8px auto 2px;font-size:12px;padding:6px 14px';
+  sweep.textContent = 'Сложить лишнее в рюкзак';
+  sweep.addEventListener('click', sweepBackpack);
+  sweepWrap.appendChild(sweep);
+  invGridEl.appendChild(sweepWrap);
+  const wrap2 = document.createElement('div');
+  wrap2.style.cssText = 'width:100%;text-align:center;color:#3f3f3f;font-size:12px;margin:4px 0 2px';
+  wrap2.textContent = 'Собранные предметы:';
+  invGridEl.appendChild(wrap2);
+  const grid2 = document.createElement('div');
+  grid2.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;gap:4px;justify-content:center';
   const ids = [...Object.keys(inv).map(Number), ...Object.keys(itemInv).map(Number)];
   let any = false;
   ids.forEach((id) => {
@@ -3164,17 +3240,46 @@ function renderSurvivalInv() {
     d.addEventListener('mouseenter', (e) => showTip(id, e.clientX, e.clientY));
     d.addEventListener('mousemove', (e) => showTip(id, e.clientX, e.clientY));
     d.addEventListener('mouseleave', hideTip);
-    invGridEl.appendChild(d);
+    grid2.appendChild(d);
   });
-  if (!any) invGridEl.innerHTML = '<span style="color:#5a5a5a;font-size:13px;padding:20px;display:inline-block">Пока пусто. Ломай блоки — они появятся здесь и в хотбаре!</span>';
+  invGridEl.appendChild(grid2);
+  if (!any) {
+    const e2 = document.createElement('div');
+    e2.style.cssText = 'width:100%;color:#5a5a5a;font-size:13px;padding:6px;text-align:center';
+    e2.textContent = 'Пока пусто. Ломай блоки — они появятся в хотбаре!';
+    invGridEl.appendChild(e2);
+  }
   invHotbarEl.innerHTML = '';
   hotbar.forEach((b, i) => {
     const d = document.createElement('div');
     d.className = 'mcslot' + (b ? '' : ' empty') + (i === selected ? ' sel' : '');
     d.innerHTML = b ? '<img src="' + iconOf(b) + '">' : '';
-    d.addEventListener('click', () => { selected = i; renderHotbar(); renderInv(); });
+    d.addEventListener('click', () => {
+      if (i === selected && b) hotbar[i] = 0;
+      else selected = i;
+      renderHotbar();
+      renderInv();
+    });
     invHotbarEl.appendChild(d);
   });
+}
+function sweepBackpack() {
+  let moved = 0;
+  const ids = [...Object.keys(inv).map(Number), ...Object.keys(itemInv).map(Number)];
+  for (const id of ids) {
+    if (hotbar.includes(id)) continue;
+    let n = id >= 100 ? (itemInv[id] || 0) : (inv[id] || 0);
+    while (n > 0) {
+      let si = backpack.findIndex((v) => v && v.id === id);
+      if (si < 0) si = backpack.findIndex((v) => !v);
+      if (si < 0) { showToast('Рюкзак полон!'); break; }
+      if (!backpack[si]) backpack[si] = { id, n: 0 };
+      backpack[si].n++; n--; moved++;
+      if (id >= 100) itemInv[id]--; else inv[id]--;
+    }
+  }
+  if (moved) { renderInv(); renderHotbar(); showToast('В рюкзак: ' + moved + ' шт.'); craftSound(); }
+  else showToast('Складывать нечего');
 }
 function openInv() {
   invOpen = true;
@@ -3290,18 +3395,18 @@ function spawnChestLid() {
   scene.add(g);
   chestLid = { group: g, angle: 0 };
 }
-function givePlayer(id, n) {
+function givePlayer(id, n, toHotbar) {
   if (id >= 100) itemInv[id] = (itemInv[id] || 0) + n;
   else inv[id] = (inv[id] || 0) + n;
   if (player.mode === 'survival') {
-    if (hotbar.indexOf(id) < 0) {
+    if (toHotbar && hotbar.indexOf(id) < 0) {
       const free = hotbar.indexOf(0);
       if (free >= 0) hotbar[free] = id;
     }
     renderHotbar();
   }
 }
-function addItem(id, n) { givePlayer(id, n); }
+function addItem(id, n) { givePlayer(id, n, true); }
 function renderChest() {
   const grid = document.getElementById('chestGrid');
   grid.innerHTML = '';
@@ -5340,6 +5445,7 @@ function saveWorld(manual) {
       inv,
       itemInv,
       hotbar,
+      backpack,
       player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
       edits: ed,
       chest: cd,
@@ -5362,6 +5468,7 @@ function loadWorld() {
     Object.assign(inv, s.inv || {});
     Object.assign(itemInv, s.itemInv || {});
     if (Array.isArray(s.hotbar)) for (let i = 0; i < 8; i++) if (!s.hotbar[i] || PLACEABLE.includes(s.hotbar[i]) || ITEM_NAMES[s.hotbar[i]]) hotbar[i] = s.hotbar[i];
+    if (Array.isArray(s.backpack)) for (let i = 0; i < 27; i++) backpack[i] = s.backpack[i] || null;
     player.pos.set(s.player.x, s.player.y, s.player.z);
     player.yaw = s.player.yaw; player.pitch = s.player.pitch;
     player.tYaw = player.yaw; player.tPitch = player.pitch;
@@ -5870,7 +5977,7 @@ function animate() {
   pu.armL.rotation.z = 0.03 + swayZ + airSpread;
   pu.armR.rotation.z = -0.03 - swayZ - airSpread;
   if (pu.head) {
-    pAnim.headP += (Math.max(-1.1, Math.min(1.1, player.pitch * 0.85)) - pAnim.headP) * Math.min(1, dt * 6);
+    pAnim.headP += (Math.max(-0.6, Math.min(0.6, player.pitch * 0.55)) - pAnim.headP) * Math.min(1, dt * 6);
     pu.head.rotation.x = pAnim.headP;
     pu.head.rotation.y = headYawOff;
     if (idleDance) pu.head.rotation.y = Math.sin(gameTime * 1.2) * 0.7;
@@ -5882,8 +5989,8 @@ function animate() {
     player.pos.y + Math.abs(Math.sin(player.walkT)) * Math.min(sprintRun ? 0.07 : 0.04, moving * (sprintRun ? 0.01 : 0.007)) - sq * 0.06,
     player.pos.z);
   playerModel.rotation.y = player.yaw;
-  playerModel.rotation.x = player.fly ? (moving > 1 ? 0.7 : 0.15) : player.onGround ? (sprintRun ? -0.12 : Math.min(0.13, moving * 0.016)) : 0.04;
-  const targetLean = Math.max(-0.14, Math.min(0.14, dYaw * 2.2));
+  playerModel.rotation.x = player.fly ? (moving > 1 ? 0.7 : 0.15) : player.onGround ? (sprintRun ? -0.08 : Math.min(0.08, moving * 0.012)) : 0.04;
+  const targetLean = Math.max(-0.06, Math.min(0.06, dYaw * 0.6)) + Math.sin(player.walkT) * Math.min(0.04, moving * 0.008);
   pAnim.lean += (targetLean - pAnim.lean) * Math.min(1, dt * 6);
   playerModel.rotation.z = pAnim.lean;
 
